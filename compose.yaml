@@ -1,0 +1,26 @@
+services:
+  hub:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      RELAY_PUBLIC_URL: "${RELAY_PUBLIC_URL:?Set your HTTPS hub origin}"
+      RELAY_ICE_SERVERS: "${RELAY_ICE_SERVERS:-[]}"
+      RELAY_DESKTOP_URL: "${RELAY_DESKTOP_URL:-}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      OPENAI_MODEL: "${OPENAI_MODEL:-}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      ANTHROPIC_MODEL: "${ANTHROPIC_MODEL:-}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      GEMINI_MODEL: "${GEMINI_MODEL:-}"
+      GITHUB_TOKEN: "${GITHUB_TOKEN:-}"
+      RENDER_API_KEY: "${RENDER_API_KEY:-}"
+    volumes:
+      - relay_data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+volumes:
+  relay_data:

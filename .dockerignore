@@ -1,0 +1,11 @@
+.git
+.state
+work
+__pycache__
+tests
+.env
+*.db
+*.db-*
+tools
+
+.venv-desktop/

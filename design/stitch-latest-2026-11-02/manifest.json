@@ -1,0 +1,80 @@
+{
+  "project": "Relay Cross-Platform Companion",
+  "url": "https://stitch.withgoogle.com/projects/2989864925411617994",
+  "captureDate": "2026-11-02",
+  "source": "HTML from the current rendered Stitch screen previews; not the native Stitch ZIP exporter.",
+  "screens": [
+    {
+      "title": "Relay Connection Onboarding",
+      "file": "01-relay-connection-onboarding.html",
+      "sha256": "9b52ad26e0cabaa2d85281455eb73757d4b1e5d5468dbc121cc27445701be7ee",
+      "bytes": 183809
+    },
+    {
+      "title": "Relay Connection Onboarding",
+      "file": "02-relay-connection-onboarding.html",
+      "sha256": "23bbfa5e21f361dbe53e4c3876e49ec6817cc78526d5384789632af658589114",
+      "bytes": 182637
+    },
+    {
+      "title": "Windows Connection Setup",
+      "file": "03-windows-connection-setup.html",
+      "sha256": "e74e6b1fd13e62a264fe1ab30d162eed8b85aac811d2bfc8c9e939bb467d9eb3",
+      "bytes": 192509
+    },
+    {
+      "title": "Windows Connection Setup",
+      "file": "04-windows-connection-setup.html",
+      "sha256": "4e050751738c5199884789ff85aac7126050704fff92cebe4da3ce83a0ef9be9",
+      "bytes": 191799
+    },
+    {
+      "title": "Windows Connection Setup — Premium Graphite",
+      "file": "05-windows-connection-setup-premium-graphite.html",
+      "sha256": "a7c23c6a67cd3159724abda191787853a12f9e75b16073f8542e7885410dc0c6",
+      "bytes": 193549
+    },
+    {
+      "title": "Windows Connection Setup — Premium Graphite Simplified",
+      "file": "06-windows-connection-setup-premium-graphite-simplified.html",
+      "sha256": "b22e00cb786fe56d09a9db9cdd5c8120cb3ab1f3bd1d90d613eb23aa9210f404",
+      "bytes": 192861
+    },
+    {
+      "title": "Android Connection — Premium Graphite",
+      "file": "07-android-connection-premium-graphite.html",
+      "sha256": "ce7165f430a3ecfc37b7f46aea1ebbd898b80f595de8b32bec36e13096427606",
+      "bytes": 185213
+    },
+    {
+      "title": "Android Connection — OLED Dark Mode",
+      "file": "08-android-connection-oled-dark-mode.html",
+      "sha256": "e101b3fbce97dee841c2b61b9daec622c91054dafd255cc5cd47650f0b5b41c9",
+      "bytes": 186623
+    },
+    {
+      "title": "Project Workspaces",
+      "file": "09-project-workspaces.html",
+      "sha256": "131a5a862bff9b407aaabe14b918444220a9301f26b40af744314bc18da6d8e5",
+      "bytes": 199541
+    },
+    {
+      "title": "Workspace Diff & Review — relay-core / api",
+      "file": "10-workspace-diff-review-relay-core-api.html",
+      "sha256": "54dd9c3d1bcfa5167b0865246ea8f8e4bac01da8b9c0fc6edfe0d4c7b923812a",
+      "bytes": 200221
+    },
+    {
+      "title": "Workspace Diff & Review — design-system / web",
+      "file": "11-workspace-diff-review-design-system-web.html",
+      "sha256": "3d708e2055825ba6f8849009931b4869f4c2e3b89b7767bcce873613d6c5ffc6",
+      "bytes": 199590
+    },
+    {
+      "title": "Storybook Preview — Expanded Component Canvas",
+      "file": "12-storybook-preview-expanded-component-canvas.html",
+      "sha256": "202b3907bc7b49c3d65603efa860b118c60a96b6363f2a4d6bec516c46c4c680",
+      "bytes": 194840
+    }
+  ]
+}

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_standard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{"colors":{"outline":"#777585","on-primary-fixed":"#110068","inverse-primary":"#c4c0ff","surface-variant":"#e5e2de","primary":"#4137bc","on-secondary-fixed-variant":"#2f2ebe","primary-fixed-dim":"#c4c0ff","inverse-surface":"#31302e","on-background":"#1c1c1a","on-surface-variant":"#474554","on-error":"#ffffff","surface-bright":"#fcf9f5","background":"#fcf9f5","surface-tint":"#534bce","surface-container-low":"#f6f3ef","on-tertiary-fixed":"#002113","surface-container":"#f0edea","error":"#ba1a1a","on-tertiary-container":"#70fcbf","surface-dim":"#dcdad6","inverse-on-surface":"#f3f0ec","error-container":"#ffdad6","tertiary-fixed-dim":"#4edea3","on-secondary-fixed":"#07006c","surface-container-lowest":"#ffffff","surface":"#fcf9f5","on-primary-container":"#e4e0ff","on-secondary":"#ffffff","on-primary-fixed-variant":"#3a2eb5","tertiary":"#00593c","on-tertiary-fixed-variant":"#005236","secondary-container":"#6063ee","secondary":"#4648d4","surface-container-highest":"#e5e2de","on-secondary-container":"#fffbff","secondary-fixed":"#e1e0ff","surface-container-high":"#ebe8e4","outline-variant":"#c8c4d6","tertiary-fixed":"#6ffbbe","on-tertiary":"#ffffff","primary-container":"#5a52d5","tertiary-container":"#00744f","on-surface":"#1c1c1a","primary-fixed":"#e3dfff","secondary-fixed-dim":"#c0c1ff","on-primary":"#ffffff","on-error-container":"#93000a"},"borderRadius":{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},"spacing":{"margin-mobile":"1rem","space-xl":"2rem","gutter":"1.5rem","space-lg":"1.5rem","margin":"2rem","space-md":"1rem","gutter-mobile":"1rem","space-sm":"0.5rem","space-xs":"0.25rem"},"fontFamily":{"body-md":["Inter"],"headline-md":["Inter"],"body-lg":["Inter"],"caption":["Inter"],"label-sm":["Inter"],"label-md":["Inter"],"display":["Inter"],"headline-lg":["Inter"],"headline-sm":["Inter"],"body-sm":["Inter"]},"fontSize":{"body-md":["14px",{"lineHeight":"20px","letterSpacing":"0em","fontWeight":"400"}],"headline-md":["20px",{"lineHeight":"28px","letterSpacing":"-0.01em","fontWeight":"600"}],"body-lg":["16px",{"lineHeight":"24px","letterSpacing":"0em","fontWeight":"400"}],"caption":["11px",{"lineHeight":"14px","letterSpacing":"0.02em","fontWeight":"500"}],"label-sm":["12px",{"lineHeight":"16px","letterSpacing":"0.015em","fontWeight":"500"}],"label-md":["13px",{"lineHeight":"18px","letterSpacing":"0.01em","fontWeight":"500"}],"display":["32px",{"lineHeight":"40px","letterSpacing":"-0.02em","fontWeight":"600"}],"headline-lg":["24px",{"lineHeight":"32px","letterSpacing":"-0.015em","fontWeight":"600"}],"headline-sm":["16px",{"lineHeight":"24px","letterSpacing":"-0.005em","fontWeight":"600"}],"body-sm":["13px",{"lineHeight":"18px","letterSpacing":"0.005em","fontWeight":"400"}]}}}}</script></head><body class="bg-surface font-body-md text-on-surface min-h-screen flex flex-col justify-between selection:bg-primary-fixed selection:text-on-primary-fixed"><header class="fixed top-0 left-0 right-0 w-full z-50 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-16 max-w-[1440px] mx-auto px-margin flex items-center justify-between"><div class="flex items-center gap-space-xl"><span class="font-headline-md text-headline-md tracking-tight text-on-surface select-none">relay.</span><nav class="flex items-center gap-space-xs p-space-xs bg-surface-container-low rounded-xl" data-active-classes="bg-surface-container-high text-on-surface font-label-md text-label-md rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.04)]"><a aria-current="page" class="px-space-md py-space-xs transition-colors bg-surface-container-high text-on-surface font-label-md text-label-md rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.04)]" data-path="workspaces" href="#">Workspaces</a><a class="px-space-md py-space-xs font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors rounded-lg" data-path="pc-access" href="#">PC access</a></nav></div><div class="flex items-center gap-space-md"><div class="inline-flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-surface-container text-on-surface-variant select-none shadow-[0_1px_2px_rgba(0,0,0,0.02)]"><span class="w-2 h-2 rounded-full bg-outline"></span><span class="font-label-sm text-label-sm font-medium">Not connected</span></div><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="w-full pt-16 flex-1 bg-surface max-w-[1440px] mx-auto px-margin"><div class="flex flex-col w-full pb-8">
+<div class="flex flex-col lg:flex-row gap-space-lg w-full max-w-[1440px] mx-auto items-start">
+<!-- Left Setup Panel (336px) -->
+<aside class="w-full lg:w-[336px] shrink-0 bg-surface-container-lowest rounded-xl p-space-lg flex flex-col justify-between shadow-[0_1px_3px_rgba(0,0,0,0.02)] min-h-[820px]">
+<div class="flex flex-col gap-space-lg">
+<!-- Step 01: Connection -->
+<section class="flex flex-col gap-space-sm">
+<div class="flex items-center gap-space-xs text-primary font-label-sm text-label-sm tracking-wide uppercase">
+<span>01</span>
+<span class="text-on-surface-variant/40">/</span>
+<span class="text-on-surface font-headline-sm text-headline-sm capitalize tracking-normal">Connection</span>
+</div>
+<label class="flex items-start gap-space-sm cursor-pointer group mt-space-xs">
+<input checked="" class="mt-0.5 w-[18px] h-[18px] rounded text-primary focus:ring-0 cursor-pointer accent-primary" id="localHubToggle" type="checkbox"/>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface select-none font-medium">Use a local hub</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant mt-1 leading-relaxed">Local mode is available on this PC only. Use a hosted HTTPS hub to connect your phone across different networks.</span>
+</div>
+</label>
+</section>
+<div class="w-full h-px bg-surface-container"></div>
+<!-- Step 02: Project Folder -->
+<section class="flex flex-col gap-space-sm">
+<div class="flex items-center gap-space-xs text-primary font-label-sm text-label-sm tracking-wide uppercase">
+<span>02</span>
+<span class="text-on-surface-variant/40">/</span>
+<span class="text-on-surface font-headline-sm text-headline-sm capitalize tracking-normal">Project folder</span>
+</div>
+<div class="flex flex-col gap-space-xs mt-space-xs">
+<div class="flex items-center gap-space-xs">
+<div class="relative flex-1">
+<input class="w-full h-10 px-space-sm bg-surface-container-low text-on-surface placeholder:text-outline font-body-sm text-body-sm rounded-lg outline-none focus:bg-surface-container-lowest transition-colors truncate" id="folderPathInput" placeholder="Select workspace directory..." readonly="" type="text"/>
+</div>
+<button class="h-10 px-space-md bg-surface-container text-on-surface font-label-md text-label-md rounded-lg hover:bg-surface-container-high transition-colors shrink-0 font-medium" id="browseBtn" type="button">
+                Browse
+              </button>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Local repository or workspace root.</span>
+</div>
+</section>
+<div class="w-full h-px bg-surface-container"></div>
+<!-- Step 03: Access on this PC -->
+<section class="flex flex-col gap-space-sm">
+<div class="flex items-center gap-space-xs text-primary font-label-sm text-label-sm tracking-wide uppercase">
+<span>03</span>
+<span class="text-on-surface-variant/40">/</span>
+<span class="text-on-surface font-headline-sm text-headline-sm capitalize tracking-normal">Access on this PC</span>
+</div>
+<div class="flex flex-col gap-space-md mt-space-xs">
+<label class="flex items-start gap-space-sm cursor-pointer group">
+<input class="mt-0.5 w-[18px] h-[18px] rounded text-primary focus:ring-0 cursor-pointer accent-primary" name="permissions" type="checkbox" value="claude"/>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface select-none font-medium">Codex &amp; Claude</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant mt-0.5 leading-relaxed">
+                  Allow reading diffs and managing AI workspace tasks.
+                </span>
+</div>
+</label>
+<label class="flex items-start gap-space-sm cursor-pointer group">
+<input class="mt-0.5 w-[18px] h-[18px] rounded text-primary focus:ring-0 cursor-pointer accent-primary" name="permissions" type="checkbox" value="screen"/>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface select-none font-medium">PC screen &amp; input</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant mt-0.5 leading-relaxed">
+                  Stream remote desktop canvas and receive touch inputs.
+                </span>
+</div>
+</label>
+<label class="flex items-start gap-space-sm cursor-pointer group">
+<input class="mt-0.5 w-[18px] h-[18px] rounded text-primary focus:ring-0 cursor-pointer accent-primary" name="permissions" type="checkbox" value="shell"/>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface select-none font-medium">Shell tasks</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant mt-0.5 leading-relaxed">
+                  Run authorized build commands and terminal scripts.
+                </span>
+</div>
+</label>
+</div>
+</section>
+</div>
+<!-- Action Footer -->
+<div class="flex flex-col gap-space-xs pt-space-lg mt-space-md">
+<button class="h-12 w-full bg-primary-container text-on-primary font-headline-sm text-headline-sm font-medium rounded-xl hover:bg-primary transition-colors flex items-center justify-center gap-space-xs shadow-sm" id="connectActionBtn">
+<span>Start connection</span>
+</button>
+<button class="h-10 w-full bg-transparent text-outline font-label-md text-label-md rounded-lg transition-colors cursor-not-allowed text-center select-none" disabled="" id="disconnectBtn">
+          Disconnect
+        </button>
+</div>
+</aside>
+<!-- Right Workspace Section -->
+<div class="flex-1 flex flex-col justify-between min-h-[820px] w-full">
+<!-- Top Overview & Hero -->
+<div class="flex flex-col">
+<header class="flex flex-col gap-space-xs pt-space-xs pb-space-lg">
+<h1 class="font-display text-display text-on-surface font-semibold tracking-tight">
+            Your workspace. Within reach.
+          </h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl leading-relaxed">
+            Pair your Windows PC with your Android phone to review coding assistants and access your desktop on the go.
+          </p>
+</header>
+<!-- Feature Presentation Cards -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-space-lg my-space-md">
+<!-- Card 1: Workspaces -->
+<div class="bg-surface-container-lowest rounded-xl p-space-lg flex flex-col justify-between shadow-[0_1px_3px_rgba(0,0,0,0.02)] min-h-[260px] group transition-shadow hover:shadow-md">
+<div>
+<div class="flex items-center justify-between mb-space-md">
+<span class="inline-flex items-center gap-space-xs px-space-sm py-0.5 rounded-full bg-surface-container text-on-surface-variant font-caption text-caption tracking-wider uppercase">
+                  Codex &amp; Claude
+                </span>
+<div class="w-10 h-10 rounded-lg bg-surface-container-low flex items-center justify-center text-primary group-hover:bg-primary-fixed transition-colors">
+<span class="material-symbols-outlined text-[20px]">terminal</span>
+</div>
+</div>
+<h2 class="font-headline-lg text-headline-lg text-on-surface font-semibold mb-space-xs">Workspaces</h2>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+                Review coding assistant proposals, diff approvals, and active tasks from your phone without staying at your desk.
+              </p>
+</div>
+<!-- Stylized Architecture Outline -->
+</div>
+<!-- Card 2: PC access -->
+<div class="bg-surface-container-lowest rounded-xl p-space-lg flex flex-col justify-between shadow-[0_1px_3px_rgba(0,0,0,0.02)] min-h-[260px] group transition-shadow hover:shadow-md">
+<div>
+<div class="flex items-center justify-between mb-space-md">
+<span class="inline-flex items-center gap-space-xs px-space-sm py-0.5 rounded-full bg-surface-container text-on-surface-variant font-caption text-caption tracking-wider uppercase">
+                  Your desktop anywhere
+                </span>
+<div class="w-10 h-10 rounded-lg bg-surface-container-low flex items-center justify-center text-primary group-hover:bg-primary-fixed transition-colors">
+<span class="material-symbols-outlined text-[20px]">desktop_windows</span>
+</div>
+</div>
+<h2 class="font-headline-lg text-headline-lg text-on-surface font-semibold mb-space-xs">PC access</h2>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+                Low-latency remote desktop stream designed for touch. View builds, outputs, and running apps directly on Android.
+              </p>
+</div>
+<!-- Stylized Architecture Outline -->
+</div>
+</div>
+<!-- Visual Flow Pipeline -->
+<div class="my-space-md bg-surface-container-low rounded-xl p-space-lg flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm tracking-wider uppercase text-on-surface-variant font-medium">Get started in three steps</span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-md">
+<div class="bg-surface-container-lowest rounded-lg p-space-md flex flex-col gap-space-xs shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+<div class="flex items-center gap-space-xs text-primary font-label-sm text-label-sm font-semibold">
+<span>01</span>
+<span class="text-on-surface font-headline-sm text-headline-sm">Choose a local or hosted hub</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed mt-1">
+                Select local network or hosted HTTPS relay depending on your network setup.
+              </p>
+</div>
+<div class="bg-surface-container-lowest rounded-lg p-space-md flex flex-col gap-space-xs shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+<div class="flex items-center gap-space-xs text-primary font-label-sm text-label-sm font-semibold">
+<span>02</span>
+<span class="text-on-surface font-headline-sm text-headline-sm">Select your folder and access</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed mt-1">
+                Grant opt-in access for coding assistants, remote display, or shell tasks.
+              </p>
+</div>
+<div class="bg-surface-container-lowest rounded-lg p-space-md flex flex-col gap-space-xs shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+<div class="flex items-center gap-space-xs text-primary font-label-sm text-label-sm font-semibold">
+<span>03</span>
+<span class="text-on-surface font-headline-sm text-headline-sm">Start the connection</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed mt-1">
+                Open Relay on your phone and tap Connect to hub to begin.
+              </p>
+</div>
+</div>
+</div>
+</div>
+<!-- Security / Privacy Footnote -->
+<footer class="pt-space-lg flex items-center justify-between text-on-surface-variant">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[18px] text-tertiary">verified_user</span>
+<span class="font-body-sm text-body-sm">Private by design. You choose which PC permissions to enable.</span>
+</div>
+</footer>
+</div>
+</div>
+</div>
+<script>
+  (function () {
+    const browseBtn = document.getElementById('browseBtn');
+    const folderInput = document.getElementById('folderPathInput');
+    const connectBtn = document.getElementById('connectActionBtn');
+    const disconnectBtn = document.getElementById('disconnectBtn');
+    
+    let isConnected = false;
+
+    // Simulate folder selection
+    browseBtn.addEventListener('click', function () {
+      const mockPaths = [
+        'C:\\Users\\Workspace\\relay-core',
+        'D:\\Projects\\assistant-engine',
+        'C:\\Development\\relay-runtime'
+      ];
+      const randomPath = mockPaths[Math.floor(Math.random() * mockPaths.length)];
+      folderInput.value = randomPath;
+    });
+
+    // Toggle connection state cleanly
+    connectBtn.addEventListener('click', function () {
+      if (!isConnected) {
+        isConnected = true;
+        connectBtn.classList.remove('bg-primary-container', 'hover:bg-primary');
+        connectBtn.classList.add('bg-tertiary-container', 'hover:bg-tertiary');
+        connectBtn.innerHTML = '<span class="material-symbols-outlined text-[18px]">check</span><span>Hub running</span>';
+        
+        disconnectBtn.disabled = false;
+        disconnectBtn.classList.remove('text-outline', 'cursor-not-allowed');
+        disconnectBtn.classList.add('text-error', 'hover:bg-error-container/30', 'cursor-pointer');
+      }
+    });
+
+    disconnectBtn.addEventListener('click', function () {
+      if (isConnected) {
+        isConnected = false;
+        connectBtn.classList.add('bg-primary-container', 'hover:bg-primary');
+        connectBtn.classList.remove('bg-tertiary-container', 'hover:bg-tertiary');
+        connectBtn.innerHTML = '<span>Start connection</span>';
+        
+        disconnectBtn.disabled = true;
+        disconnectBtn.classList.add('text-outline', 'cursor-not-allowed');
+        disconnectBtn.classList.remove('text-error', 'hover:bg-error-container/30', 'cursor-pointer');
+      }
+    });
+  })();
+</script></main><footer class="w-full bg-surface/90 backdrop-blur-md shadow-[0_-1px_8px_rgba(0,0,0,0.02)]"><div class="h-12 max-w-[1440px] mx-auto px-margin flex items-center justify-between text-on-surface-variant"><div class="flex items-center gap-space-sm"><span class="font-body-sm text-body-sm text-on-surface-variant">Ready when you are.</span></div><div class="flex items-center gap-space-sm"><span class="w-1.5 h-1.5 rounded-full bg-outline/60"></span><span class="font-caption text-caption text-on-surface-variant/80 tracking-wide uppercase">Local Relay Client</span></div></div></footer></body></html>
