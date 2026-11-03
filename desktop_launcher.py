@@ -7,7 +7,7 @@ from agent import Agent
 ROOT=Path(__file__).resolve().parent
 
 def request(origin,path,body=None,cookie=''):
-    headers={'Content-Type':'application/json','X-Relay-Request':'1'}
+    headers={'Content-Type':'application/json','X-Relay-Request':'1','User-Agent':'Relay/0.6.2'}
     if cookie: headers['Cookie']=cookie
     req=Request(origin+path,data=json.dumps(body).encode() if body is not None else None,headers=headers)
     with urlopen(req,timeout=3) as response:

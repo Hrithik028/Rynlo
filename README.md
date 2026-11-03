@@ -8,7 +8,7 @@ Your phone and laptop do **not** need to share a network. The computer agent con
 
 The current personal-test build is **0.6.2**. Download the Windows portable ZIP and Android APK from this repository's **Releases** page. Extract the whole Windows ZIP before opening `Relay.exe`; install the APK on Android 8 or newer.
 
-See [NATIVE-APPS.md](NATIVE-APPS.md) for setup, build instructions, and limitations. Windows works locally now. Phone-to-PC access across networks requires the same HTTPS hub in both apps; hosting has not been enabled. The Windows build is unsigned, and the Android APK uses a local development signing key. Physical Android and cross-network verification remain pending.
+See [NATIVE-APPS.md](NATIVE-APPS.md) for setup, build instructions, and limitations. Windows works locally now. Phone-to-PC access across networks requires the same HTTPS hub in both apps; Cloudflare Workers hosting is available in [cloudflare/README.md](cloudflare/README.md). The optional temporary Tunnel setup remains in [ANYWHERE-SETUP.md](ANYWHERE-SETUP.md). The Windows build is unsigned, and the Android APK uses a local development signing key. Physical Android and cross-network verification remain pending.
 
 ## Available in this version
 

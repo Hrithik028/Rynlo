@@ -1,0 +1,4 @@
+# Copy to .dev.vars and replace this placeholder with a local-only random token.
+# Keep .dev.vars private. It is ignored by Git and is not a production secret.
+RELAY_OWNER_TOKEN="REPLACE_WITH_40_RANDOM_BYTES_IN_BASE64URL"
+RELAY_PUBLIC_URL=""

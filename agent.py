@@ -46,7 +46,7 @@ class Agent:
         except OSError: pass
 
     def post(self, path, body):
-        headers={'Content-Type':'application/json'}
+        headers={'Content-Type':'application/json','User-Agent':'Relay/0.6.2'}
         if self.credentials.get('token'): headers['Authorization']='Bearer '+self.credentials['token']
         request=Request(self.hub+path,data=json.dumps(body).encode(),headers=headers,method='POST')
         try:

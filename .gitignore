@@ -39,3 +39,19 @@ owner-token
 *.pem
 *.key
 .pytest_cache/
+
+# Installer copied from a verified release when preparing web assets.
+web/downloads/*.apk
+
+# Keep local authentication and generated runtime metadata out of every checkout.
+node_modules/
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+PHONE-CONNECTION.txt
+agent.json
+client-status.json
+client-stop.request
+launcher.lock
+*.log

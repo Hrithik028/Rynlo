@@ -1,0 +1,8 @@
+{
+  "version": "0.6.2",
+  "file": "relay-android-0.6.2.apk",
+  "sha256": "48015f9a2083983520e4aa78e33aabc83c2bf90f16aa2d0d0ee2ad4a449d3643",
+  "bytes": 23099,
+  "minimum_android": 8,
+  "signing": "development"
+}
