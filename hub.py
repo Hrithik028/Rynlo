@@ -546,9 +546,9 @@ class Handler(BaseHTTPRequestHandler):
             raise Problem('Not found.',404)
         require(not post,'Not found.',404)
         assets={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript'),
-                '/coding.js':('coding.js','text/javascript'),'/workspaces.js':('workspaces.js','text/javascript'),'/remote.js':('remote.js','text/javascript'),'/install.js':('install.js','text/javascript'),
+                '/simple.js':('simple.js','text/javascript'),'/coding.js':('coding.js','text/javascript'),'/workspaces.js':('workspaces.js','text/javascript'),'/remote.js':('remote.js','text/javascript'),'/install.js':('install.js','text/javascript'),
                 '/sw.js':('sw.js','text/javascript'),'/icon-192.png':('icon-192.png','image/png'),'/icon-512.png':('icon-512.png','image/png'),'/style.css':('style.css','text/css'),'/desktop.js':('desktop.js','text/javascript'),'/manifest.webmanifest':('manifest.webmanifest','application/manifest+json'),
-                '/icon.svg':('icon.svg','image/svg+xml'),'/vendor/qrcode.js':('vendor/qrcode.js','text/javascript'),'/vendor/QR-LICENSE.txt':('vendor/QR-LICENSE.txt','text/plain'),'/downloads/android-release.json':('downloads/android-release.json','application/json'),'/downloads/relay-android-0.6.2.apk':('downloads/relay-android-0.6.2.apk','application/vnd.android.package-archive')}
+                '/icon.svg':('icon.svg','image/svg+xml'),'/vendor/qrcode.js':('vendor/qrcode.js','text/javascript'),'/vendor/QR-LICENSE.txt':('vendor/QR-LICENSE.txt','text/plain'),'/downloads/android-release.json':('downloads/android-release.json','application/json'),'/downloads/rynlo-android-0.7.1.apk':('downloads/rynlo-android-0.7.1.apk','application/vnd.android.package-archive'),'/downloads/relay-android-0.7.0.apk':('downloads/relay-android-0.7.0.apk','application/vnd.android.package-archive'),'/downloads/relay-android-0.6.2.apk':('downloads/relay-android-0.6.2.apk','application/vnd.android.package-archive')}
         require(path in assets,'Not found.',404)
         name,content_type=assets[path]
         self.send(200,(ROOT/'web'/name).read_bytes(),content_type=content_type)

@@ -5,7 +5,7 @@ internal sealed partial class RelayForm {
         var graphite=Color.FromArgb(32,35,48);var soft=Color.FromArgb(177,182,201);
         void Tint(Control c){c.BackColor=graphite;if(c is TextBox t){t.BackColor=Color.FromArgb(44,48,64);t.ForeColor=Color.FromArgb(241,242,248);t.BorderStyle=BorderStyle.FixedSingle;return;}if(c is Button b){b.BackColor=b==start?Accent:Color.FromArgb(44,48,64);b.ForeColor=Color.FromArgb(242,243,250);b.FlatAppearance.BorderColor=Color.FromArgb(63,68,86);return;}if(c is Label l)l.ForeColor=l.Font.Bold?Color.FromArgb(239,240,247):soft;if(c is CheckBox)c.ForeColor=Color.FromArgb(239,240,247);foreach(Control child in c.Controls)Tint(child);}
         Tint(side);Tint(actions);modeHint.ForeColor=soft;
-        foreach(Control c in header.Controls)if(c is Label l){if(l.Text=="relay.")l.Left=66;if(l.Text=="YOUR WORK, WITHIN REACH")l.Left=68;}
+        foreach(Control c in header.Controls)if(c is Label l){if(l.Text=="Rynlo")l.Left=66;if(l.Text=="Your workspace. Anywhere.")l.Left=68;}
         header.Controls.Add(new RelayMark{Location=new(25,21),Size=new(29,29)});
     }
 }
@@ -13,8 +13,10 @@ internal sealed class SoftButton:Button {
     protected override void OnResize(EventArgs e){base.OnResize(e);if(Width<24 || Height<24)return;using var p=new GraphicsPath();int d=18;p.AddArc(0,0,d,d,180,90);p.AddArc(Width-d,0,d,d,270,90);p.AddArc(Width-d,Height-d,d,d,0,90);p.AddArc(0,Height-d,d,d,90,90);p.CloseFigure();var old=Region;Region=new Region(p);old?.Dispose();}
 }
 internal sealed class RelayMark:Control {
-    public RelayMark(){DoubleBuffered=true;BackColor=Color.White;}
-    protected override void OnPaint(PaintEventArgs e){e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;using var pen=new Pen(Color.FromArgb(113,100,232),3.4f){StartCap=LineCap.Round,EndCap=LineCap.Round};float w=Width,h=Height;e.Graphics.DrawLines(pen,new[]{new PointF(w*.12f,h*.72f),new PointF(w*.4f,h*.22f),new PointF(w*.65f,h*.68f),new PointF(w*.9f,h*.22f)});base.OnPaint(e);}
+    readonly Image logo;
+    public RelayMark(){DoubleBuffered=true;BackColor=Color.White;using var source=typeof(RelayMark).Assembly.GetManifestResourceStream("Rynlo.Mark.png")!;using var image=Image.FromStream(source);logo=new Bitmap(image);}
+    protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);e.Graphics.InterpolationMode=InterpolationMode.HighQualityBicubic;e.Graphics.DrawImage(logo,ClientRectangle);}
+    protected override void Dispose(bool disposing){if(disposing)logo.Dispose();base.Dispose(disposing);}
 }
 internal sealed class ConnectionDiagram:Control {
     public ConnectionDiagram(){DoubleBuffered=true;Height=106;BackColor=Color.FromArgb(248,247,244);AccessibleName="Your PC, your hub, your phone. A conceptual connection diagram.";}

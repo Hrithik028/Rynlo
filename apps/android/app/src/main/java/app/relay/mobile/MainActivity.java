@@ -16,14 +16,25 @@ import java.net.URI;
 
 public final class MainActivity extends Activity {
     private WebView web; private FrameLayout frame; private LinearLayout chrome; private View fullscreen;
-    private WebChromeClient.CustomViewCallback fullscreenCallback; private String origin="";
+    private WebChromeClient.CustomViewCallback fullscreenCallback; private String origin=""; private String nextRoute="/#overview";
     private int purple=Color.rgb(113,100,232), ink=Color.rgb(26,26,24), muted=Color.rgb(112,111,122), canvas=Color.rgb(248,247,244);
     private int surfaceColor=Color.WHITE,borderColor=Color.rgb(234,231,228),inputColor=Color.rgb(248,246,243),iconColor=Color.rgb(241,238,252);
     private ProgressBar loading; private TextView connectionStatus;
     private int dp(int n){return (int)(getResources().getDisplayMetrics().density*n);}
     static String normalize(String raw) throws Exception {return HubAddress.normalize(raw);}
     private boolean trusted(String value){return HubAddress.trusted(origin,value);}
-    @Override public void onCreate(Bundle state){super.onCreate(state);boolean dark=(getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES;if(dark){purple=Color.rgb(150,135,255);ink=Color.rgb(237,240,247);muted=Color.rgb(160,169,188);canvas=Color.rgb(8,10,16);surfaceColor=Color.rgb(18,22,32);borderColor=Color.rgb(43,49,66);inputColor=Color.rgb(12,15,24);iconColor=Color.rgb(38,33,59);}origin=getPreferences(MODE_PRIVATE).getString("hub","");if(origin.isEmpty())setup("");else connect(origin);}
+    @Override public void onCreate(Bundle state){super.onCreate(state);boolean dark=(getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES;if(dark){purple=Color.rgb(150,135,255);ink=Color.rgb(237,240,247);muted=Color.rgb(160,169,188);canvas=Color.rgb(8,10,16);surfaceColor=Color.rgb(18,22,32);borderColor=Color.rgb(43,49,66);inputColor=Color.rgb(12,15,24);iconColor=Color.rgb(38,33,59);}origin=getPreferences(MODE_PRIVATE).getString("hub","");if(!receivePairing(getIntent())){if(origin.isEmpty())setup("");else connect(origin);}}
+    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);receivePairing(intent);}
+    private boolean receivePairing(Intent intent){
+        if(intent==null || intent.getData()==null)return false;
+        try{
+            PairingLink link=PairingLink.parse(intent.getData().toString());
+            Runnable open=()->{origin=link.origin;nextRoute=link.route;getPreferences(MODE_PRIVATE).edit().putString("hub",origin).apply();connect(origin);};
+            new AlertDialog.Builder(this).setTitle("Connect to Rynlo?").setMessage("Hub: "+link.origin+"\nApprove the matching code on your computer after requesting access.").setPositiveButton("Connect",(d,w)->{if(!link.origin.equals(origin))clearSession(open);else open.run();}).setNegativeButton("Cancel",(d,w)->setup("")).show();
+        }catch(Exception e){setup("This connection link is invalid. Scan a new code from your Rynlo hub.");}
+        return true;
+    }
+    private void brandLogo(TextView label){android.graphics.drawable.Drawable logo=getDrawable(app.relay.mobile.R.drawable.ic_relay);if(logo!=null){logo.setBounds(0,0,dp(34),dp(34));label.setCompoundDrawables(logo,null,null,null);label.setCompoundDrawablePadding(dp(10));}}
     private TextView text(String value,int size){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(ink);t.setLineSpacing(dp(4),1);return t;}
     private GradientDrawable surface(int color,int radius,boolean border){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));if(border)d.setStroke(dp(1),borderColor);return d;}
     private LinearLayout stack(){LinearLayout v=new LinearLayout(this);v.setOrientation(LinearLayout.VERTICAL);return v;}
@@ -35,9 +46,9 @@ public final class MainActivity extends Activity {
         stopDesktop();leaveFullscreen();if(web!=null){web.stopLoading();web.destroy();web=null;}
         LinearLayout box=stack();box.setPadding(dp(20),dp(20),dp(20),dp(28));box.setBackgroundColor(canvas);
         LinearLayout hero=stack();hero.setPadding(dp(20),dp(22),dp(20),dp(18));hero.setBackground(surface(Color.rgb(32,35,48),24,false));
-        TextView brand=text("relay.",27);bold(brand);brand.setTextColor(Color.WHITE);hero.addView(brand);space(hero,20);
-        TextView heading=text("Your work.\nWithin reach.",32);bold(heading);heading.setTextColor(Color.WHITE);heading.setLetterSpacing(-0.035f);hero.addView(heading);space(hero,14);
-        TextView subtitle=text("Connect to your private hub and pick up where you left off.",14);subtitle.setTextColor(Color.rgb(190,194,209));hero.addView(subtitle);space(hero,16);
+        TextView brand=text("Rynlo",27);bold(brand);brand.setTextColor(Color.WHITE);brandLogo(brand);hero.addView(brand);space(hero,20);
+        TextView heading=text("Your workspace.\nAnywhere.",32);bold(heading);heading.setTextColor(Color.WHITE);heading.setLetterSpacing(-0.035f);hero.addView(heading);space(hero,14);
+        TextView subtitle=text("Scan the connection QR with your phone camera, then choose Open in Rynlo. Or enter a hub below.",14);subtitle.setTextColor(Color.rgb(190,194,209));hero.addView(subtitle);space(hero,16);
         hero.addView(new ConnectionMotif(this),new LinearLayout.LayoutParams(-1,dp(56)));box.addView(hero,new LinearLayout.LayoutParams(-1,-2));space(box,24);
         LinearLayout features=new LinearLayout(this);LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,-1,1);left.setMargins(0,0,dp(6),0);LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,-1,1);right.setMargins(dp(6),0,0,0);features.addView(feature("< >","Workspaces","Codex & Claude"),left);features.addView(feature("▣","PC access","Your desktop on phone"),right);box.addView(features,new LinearLayout.LayoutParams(-1,dp(148)));space(box,24);
         LinearLayout form=stack();form.setPadding(dp(20),dp(22),dp(20),dp(22));form.setBackground(surface(surfaceColor,20,true));form.setElevation(dp(2));
@@ -57,7 +68,7 @@ public final class MainActivity extends Activity {
         try{origin=normalize(hub);}catch(Exception e){setup(e.getMessage());return;}
         chrome=stack();chrome.setBackgroundColor(canvas);
         LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(16),dp(8),dp(12),dp(8));
-        LinearLayout identity=stack();TextView brand=text("relay.",22);bold(brand);identity.addView(brand);connectionStatus=text("Connecting to your hub…",11);connectionStatus.setTextColor(muted);connectionStatus.setSingleLine(true);connectionStatus.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);identity.addView(connectionStatus);bar.addView(identity,new LinearLayout.LayoutParams(0,dp(52),1));
+        LinearLayout identity=stack();TextView brand=text("Rynlo",22);bold(brand);brandLogo(brand);identity.addView(brand);connectionStatus=text("Connecting to your hub…",11);connectionStatus.setTextColor(muted);connectionStatus.setSingleLine(true);connectionStatus.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);identity.addView(connectionStatus);bar.addView(identity,new LinearLayout.LayoutParams(0,dp(52),1));
         Button reload=button("Reload",()->{if(web!=null)web.reload();});Button hubButton=button("Hub",()->setup(""));LinearLayout.LayoutParams action=new LinearLayout.LayoutParams(-2,dp(48));action.setMargins(dp(6),0,0,0);bar.addView(reload,action);bar.addView(hubButton,action);chrome.addView(bar);
         loading=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);loading.setProgressTintList(ColorStateList.valueOf(purple));chrome.addView(loading,new LinearLayout.LayoutParams(-1,dp(3)));
         frame=new FrameLayout(this);web=new WebView(this);web.setBackgroundColor(canvas);frame.addView(web);chrome.addView(frame,new LinearLayout.LayoutParams(-1,0,1));setContentView(chrome);applyInsets(chrome);
@@ -78,8 +89,8 @@ public final class MainActivity extends Activity {
             @Override public void onShowCustomView(View view,CustomViewCallback cb){if(fullscreen!=null){cb.onCustomViewHidden();return;}fullscreen=view;fullscreenCallback=cb;web.setVisibility(View.GONE);frame.addView(view,new FrameLayout.LayoutParams(-1,-1));}
             @Override public void onHideCustomView(){leaveFullscreen();}
         });
-        web.setDownloadListener((u,ua,disposition,type,length)->new AlertDialog.Builder(this).setMessage("Downloads are not enabled inside Relay. Use your trusted browser for downloads.").setPositiveButton("OK",null).show());
-        web.loadUrl(origin+"/#ai");
+        web.setDownloadListener((u,ua,disposition,type,length)->new AlertDialog.Builder(this).setMessage("Downloads are not enabled inside Rynlo. Use your trusted browser for downloads.").setPositiveButton("OK",null).show());
+        web.loadUrl(origin+nextRoute);nextRoute="/#overview";
     }
     private void leaveFullscreen(){if(fullscreen!=null){frame.removeView(fullscreen);fullscreen=null;if(web!=null)web.setVisibility(View.VISIBLE);if(fullscreenCallback!=null)fullscreenCallback.onCustomViewHidden();fullscreenCallback=null;}}
     private void stopDesktop(){if(web!=null && trusted(web.getUrl()==null?"":web.getUrl()))web.evaluateJavascript("if(typeof remoteStop==='function')remoteStop('App moved to background.');",null);}

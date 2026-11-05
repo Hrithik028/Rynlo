@@ -1,3 +1,4 @@
+import { Workspace } from './workspace.js';
 import { timingSafeEqual } from 'node:crypto';
 import { Problem, require, digest, uid, token, now } from './utils.js';
 import { RemoteSessions, report as remote_report } from './remote.js';
@@ -39,6 +40,7 @@ export class Hub {
     for(const [key,value] of this.saved){const [kind,id]=key.split(':');if(['sessions','attempts','cache'].includes(kind)&&id)this[kind][id]=JSON.parse(value);}
     this.owner_hash=digest(ownerSecret(env));
     if(metadata.owner_hash!==this.owner_hash){this.sessions={};this.state.pairs={};}
+    this.workspace=new Workspace(this,metadata.owner_hash===this.owner_hash?metadata.workspace:{links:metadata.workspace?.links||[]});
     this.remote=new RemoteSessions(this,env);
     for(const device of Object.values(this.state.devices))delete device.remote_report;
     for(const task of Object.values(this.state.tasks)){
@@ -50,7 +52,7 @@ export class Hub {
   }
   serial(operation){const result=this.tail.then(operation);this.tail=result.catch(()=>{});return result;}
   save(){
-    const records=new Map([['meta',JSON.stringify({events:this.state.events,pairs:this.state.pairs,owner_hash:this.owner_hash})]]);
+    const records=new Map([['meta',JSON.stringify({events:this.state.events,pairs:this.state.pairs,owner_hash:this.owner_hash,workspace:{links:this.workspace.links,joins:this.workspace.joins}})]]);
     for(const kind of ['devices','projects','tasks'])for(const [id,value] of Object.entries(this.state[kind]))records.set(kind+':'+id,JSON.stringify(value));
     for(const kind of ['sessions','attempts','cache'])for(const [id,value] of Object.entries(this[kind]))records.set(kind+':'+id,JSON.stringify(value));
     const write=()=>{
@@ -87,7 +89,7 @@ export class Hub {
       const {token_hash,desktop_config,desktop_report,remote_report,...safe}=d;
       return {...safe,online:stamp-(d.seen||0)<40,desktop:profile(d,this.env.RELAY_DESKTOP_URL||''),remote:{...(d.remote_report||{}),enabled:this.remote.available(d,stamp)}};
     });
-    return {devices,projects:Object.values(this.state.projects),tasks:Object.values(this.state.tasks).sort((a,b)=>b.created-a.created).slice(0,200),events:this.state.events,providers:this.providers(),desktop_url:gateway_url(this.env.RELAY_DESKTOP_URL||'')?this.env.RELAY_DESKTOP_URL:'',public_url:this.env.RELAY_PUBLIC_URL||'',version:'0.6.2-cloudflare'};
+    return {workspace_links:this.workspace.links,cursor_connected:Boolean(this.env.CURSOR_API_KEY),phone_pairing:true,devices,projects:Object.values(this.state.projects),tasks:Object.values(this.state.tasks).sort((a,b)=>b.created-a.created).slice(0,200),events:this.state.events,providers:this.providers(),desktop_url:gateway_url(this.env.RELAY_DESKTOP_URL||'')?this.env.RELAY_DESKTOP_URL:'',public_url:this.env.RELAY_PUBLIC_URL||'',version:'0.6.2-cloudflare'};
   }
   providers(){return Object.entries(PROVIDERS).map(([id,[name,category,key_env,model_env]])=>({id,name,category,key_env,model_env,configured:Boolean(this.env[key_env]),model:model_env?this.env[model_env]||'':'',verified:Boolean(this.cache[id]),last_sync:this.cache[id]?.time??null,resources:this.cache[id]?.resources||[]}));}
   pair_code(){const value=token(18);this.state.pairs=Object.fromEntries(Object.entries(this.state.pairs).filter(([,expiry])=>expiry>now()));this.state.pairs[digest(value)]=now()+600;this.save();return {code:value,expires_in:600};}

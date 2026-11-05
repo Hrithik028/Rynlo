@@ -2,9 +2,10 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType><TargetFramework>net9.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms><ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
-    <AssemblyName>Relay</AssemblyName><Version>0.6.2</Version><ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>Rynlo</AssemblyName><Version>0.7.1</Version><Product>Rynlo</Product><Description>Your workspace. Anywhere.</Description><ApplicationIcon>Rynlo.ico</ApplicationIcon><ApplicationManifest>app.manifest</ApplicationManifest>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier><SelfContained>true</SelfContained>
   </PropertyGroup>
+  <ItemGroup><EmbeddedResource Include="RynloMark.png" LogicalName="Rynlo.Mark.png" /></ItemGroup>
   <ItemGroup><PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" /></ItemGroup>
   <Target Name="RemoveUnusedWpfReference" BeforeTargets="ResolveAssemblyReferences">
     <ItemGroup><Reference Remove="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'" /></ItemGroup>

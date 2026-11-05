@@ -1,7 +1,7 @@
 import { Hub, ownerSecret, sessionToken } from './hub.js';
 import { Problem, require, digest } from './utils.js';
 
-const ASSETS=new Set(['/','/index.html','/app.js','/coding.js','/workspaces.js','/remote.js','/install.js','/sw.js','/icon-192.png','/icon-512.png','/style.css','/desktop.js','/manifest.webmanifest','/icon.svg','/vendor/qrcode.js','/vendor/QR-LICENSE.txt','/downloads/relay-android-0.6.2.apk','/downloads/android-release.json']);
+const ASSETS=new Set(['/','/index.html','/app.js','/coding.js','/workspaces.js','/remote.js','/install.js','/simple.js','/sw.js','/icon-192.png','/icon-512.png','/style.css','/desktop.js','/manifest.webmanifest','/icon.svg','/vendor/qrcode.js','/vendor/QR-LICENSE.txt','/downloads/relay-android-0.6.2.apk','/downloads/android-release.json','/downloads/relay-android-0.7.0.apk','/downloads/rynlo-android-0.7.1.apk']);
 const SECURITY={
   'Cache-Control':'no-store',
   'X-Content-Type-Options':'nosniff',
@@ -71,6 +71,12 @@ export class RelayHub {
       const secureCookie=url.protocol==='https:'?'; Secure':'';
       return json({ok:true},200,{'Set-Cookie':`relay_session=${session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200${secureCookie}`});
     }
+    if(path==='/api/phone/join'&&post){
+      require(header==='1','Request header required.',403);
+      const result=hub.workspace.join(data);
+      if(result.session){const {session,...safe}=result;return json(safe,200,{'Set-Cookie':`relay_session=${session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200${url.protocol==='https:'?'; Secure':''}`});}
+      return json(result);
+    }
     if(path==='/api/pair'&&post)return json(hub.pair(data));
     if(path.startsWith('/api/agent/')){
       require(post,'POST required.',405);const device=hub.agent(request.headers.get('Authorization'));const action=path.split('/').at(-1);let result;
@@ -88,6 +94,12 @@ export class RelayHub {
       require(hub.owner(request.headers.get('Cookie')),'Sign in with your owner token.',401);
       if(post)require(header==='1','Request header required.',403);
       const owner=digest(sessionToken(request.headers.get('Cookie')));
+      if(path==='/api/phone/invite'&&post)return json(hub.workspace.invite(owner));
+      if(path==='/api/phone/pending'&&!post)return json({requests:hub.workspace.pending(owner)});
+      if(path==='/api/phone/decide'&&post)return json(hub.workspace.decide(owner,data));
+      if(path==='/api/workspace-links'&&post)return json(hub.workspace.saveLink(data),201);
+      if(path==='/api/workspace-links/remove'&&post)return json(hub.workspace.deleteLink(data.id));
+      if(path==='/api/cursor/agents'&&post)return {deferred:()=>hub.workspace.cursor(data.cursor||'')};
       if(path==='/api/state'&&!post)return json(hub.snapshot());
       if(path==='/api/logout'&&post){delete hub.sessions[owner];hub.remote.end_owner(owner);hub.save();return json({ok:true},200,{'Set-Cookie':'relay_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'+(url.protocol==='https:'?'; Secure':'')});}
       if(path==='/api/pair-code'&&post)return json(hub.pair_code());
@@ -122,7 +134,7 @@ export default {
       require(env.ASSETS,'Static assets are not configured.',503);
       const assetUrl=new URL(request.url);if(assetUrl.pathname==='/')assetUrl.pathname='/index.html';
       const response=secure(await env.ASSETS.fetch(new Request(assetUrl,request)));
-      if(url.pathname==='/downloads/relay-android-0.6.2.apk'&&response.ok){response.headers.set('Content-Type','application/vnd.android.package-archive');response.headers.set('Content-Disposition','attachment; filename="relay-android-0.6.2.apk"');}
+      if(url.pathname.endsWith('.apk')&&response.ok){response.headers.set('Content-Type','application/vnd.android.package-archive');response.headers.set('Content-Disposition','attachment; filename="'+url.pathname.split('/').at(-1)+'"');}
       return response;
     }catch(error){return failure(error);}
   },

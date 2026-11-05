@@ -1,12 +1,14 @@
-# Relay
+# Rynlo
 
-Relay is a private, single-owner control room for projects on your computers. Open it from a phone or another browser to discover projects, review tasks, run commands, and use your provider accounts.
+**Your workspace. Anywhere.**
+
+Rynlo is a private, single-owner control room for projects on your computers. Open it from a phone or another browser to discover projects, review tasks, run commands, and use your provider accounts.
 
 Your phone and laptop do **not** need to share a network. The computer agent connects outward to an HTTPS hub over the internet.
 
 ## Windows and Android apps
 
-The current personal-test build is **0.6.2**. Download the Windows portable ZIP and Android APK from this repository's **Releases** page. Extract the whole Windows ZIP before opening `Relay.exe`; install the APK on Android 8 or newer.
+The current personal-test build is **0.7.1**. The current Android APK is available from the hosted hub’s Connect phone panel. Windows and Android packages are also built locally; older GitHub Releases may still use the Relay name. Extract the whole Windows ZIP before opening `Rynlo.exe`; install the APK on Android 8 or newer.
 
 See [NATIVE-APPS.md](NATIVE-APPS.md) for setup, build instructions, and limitations. Windows works locally now. Phone-to-PC access across networks requires the same HTTPS hub in both apps; Cloudflare Workers hosting is available in [cloudflare/README.md](cloudflare/README.md). The optional temporary Tunnel setup remains in [ANYWHERE-SETUP.md](ANYWHERE-SETUP.md). The Windows build is unsigned, and the Android APK uses a local development signing key. Physical Android and cross-network verification remain pending.
 
@@ -19,7 +21,7 @@ See [NATIVE-APPS.md](NATIVE-APPS.md) for setup, build instructions, and limitati
 - Separate OpenAI and Anthropic API text requests. Gemini is deferred in the interface.
 - GitHub repository inventory, including private repositories your token permits.
 - Render service inventory and approved deploy requests.
-- Integrated Relay desktop: WebRTC live video, screenshot fallback, touch/keyboard control, fullscreen and phone installation support.
+- Integrated Rynlo desktop: WebRTC live video, screenshot fallback, touch/keyboard control, fullscreen and phone installation support.
 - Optional external connections through RustDesk or an existing HTTPS gateway.
 
 Coding sessions are accessed through the local Codex app-server and the official Claude Agent SDK, using the computer’s existing account. They are distinct from API-key text requests. Only sessions for a selected discovered project are listed. Continuing a saved session creates a new branch with its context, preserving the original chat. It does not steer an already-running desktop chat. Local sign-in, live model access and hosting still require verification on your accounts.
@@ -262,3 +264,7 @@ The SDK installation and session protocol checks do not prove signed-in inferenc
 Both hosting choices remain prepared, with no public endpoint created, as requested on 31 October 2026. See ANDROID-SETUP.md for the final HTTPS and Android checklist. `127.0.0.1` on your phone points to the phone itself; it cannot reach your laptop. Different-network access needs one of the prepared HTTPS options to be activated first.
 
 Coding interface references: [Codex app-server](https://developers.openai.com/codex/app-server), [Claude Agent SDK Python](https://code.claude.com/docs/en/agent-sdk/python), and [Claude permission handling](https://code.claude.com/docs/en/agent-sdk/permissions).
+
+## Rynlo identity
+
+The app is now Rynlo. Editable logo assets are in [design/rynlo](design/rynlo). Existing Relay package identifiers, settings directories, protocols and hub URLs remain compatible so an update preserves connections.

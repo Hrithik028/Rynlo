@@ -73,15 +73,24 @@ Copy `.dev.vars.example` to `.dev.vars`, set a local-only random owner token, an
 
 The updated laptop source sends a Relay client identifier accepted by Cloudflare. Use this worktree's client launcher for the hosted hub; the older packaged Windows 0.6.2 agent has not been rebuilt with that change. The existing Android app can load the hosted web interface.
 
-## Phone QR codes and Android download
+## Simple workspaces and phone connection
 
-Choose **Connect phone** in the hub header or Overview. The panel generates two QR codes locally: the Android APK download and the HTTPS hub address. The same panel is available in the Android app once connected to this hub. No credentials are encoded. The owner token remains a separate sign-in step.
+Home lets you choose a project and then open Codex, Claude Code, or Cursor. PC access stays separate. Bots & automations stores named links to existing assistants across providers; links sync through the owner hub and can belong to a project or all workspaces. Links open the provider website with its own sign-in. They do not import private chats or trigger work.
 
-The public Android download is the checksum-verified personal-test 0.6.2 installer. A fresh checkout must prepare its ignored APK asset before deploying:
+Choose **Connect phone** on an authenticated computer, scan with the phone camera, and choose the Android app or browser. Request access on the phone, then compare the six-digit code and approve it on the computer. Invites expire after five minutes, bind to one requesting device, are single-use, and require the creating owner session to remain valid. Only invitation/client digests are stored. The phone receives an HttpOnly owner session lasting 12 hours; the owner token is never in the QR. This is full owner access, not project-scoped delegation.
+
+The Android 0.7.0 app accepts validated `relay://connect` invitations and asks before switching hubs. It uses the same signing certificate as 0.6.2 and installs as an update. No camera permission is needed: use the system camera to scan. The older Android app can still load the updated UI but needs 0.7.0 for invitation deep links. The Python localhost hub retains manual sign-in; approved QR pairing and synced saved links are Cloudflare features.
+
+A checkout must prepare its ignored APK asset before deployment:
 
 ```powershell
-# From the repository root; use your actual downloaded release APK path.
-.\Prepare-PhoneDownload.ps1 -ApkPath 'D:\Project\Relay\releases\0.6.2\relay-android-0.6.2-debug.apk'
+.\Prepare-PhoneDownload.ps1 -ApkPath 'D:\Project\Relay\work\releases\0.7.0\relay-android-0.7.0-debug.apk'
 ```
 
-`npm run check` and `npm run deploy` verify the APK against `web/downloads/android-release.json`. QR encoding uses the vendored MIT-licensed qrcode-generator 2.0.4; no external QR service receives the URLs. The APK download is public; workspace APIs remain authenticated.
+`npm run check` and `npm run deploy` verify the APK against `web/downloads/android-release.json`. QR codes are generated locally with the vendored MIT encoder. The APK is public; workspace APIs require authentication.
+
+## Cursor cloud agents
+
+The Cursor workspace opens existing cloud agents and automations using the user's Cursor website account. A saved URL can point straight to an individual agent or automation. Optional agent listing inside Relay uses the official `GET https://api.cursor.com/v1/agents` API, including pagination. Configure `CURSOR_API_KEY` with `wrangler secret put CURSOR_API_KEY`; never commit it or put it into a saved URL. No key is required for the website links. Cursor automation management stays on Cursor; Relay does not claim an automation import API or run bots automatically.
+
+References: https://cursor.com/docs/cloud-agent/api/endpoints and https://cursor.com/docs/cloud-agent/automations.

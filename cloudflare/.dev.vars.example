@@ -2,3 +2,6 @@
 # Keep .dev.vars private. It is ignored by Git and is not a production secret.
 RELAY_OWNER_TOKEN="REPLACE_WITH_40_RANDOM_BYTES_IN_BASE64URL"
 RELAY_PUBLIC_URL=""
+
+# Optional Cursor cloud-agent listing; keep real keys in secrets.
+# CURSOR_API_KEY=

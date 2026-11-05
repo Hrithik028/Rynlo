@@ -50,7 +50,7 @@ internal sealed partial class RelayForm : Form {
         try {
             isLocal=local.Checked;var chosen=isLocal?"http://127.0.0.1:8788":Normalize(hub.Text);
             if(!Directory.Exists(root.Text))throw new Exception("Choose an existing project folder.");
-            var executable=Path.Combine(AppContext.BaseDirectory,"runtime","relay-runtime.exe");if(!File.Exists(executable))throw new Exception("The runtime folder is missing. Extract the entire Relay Windows ZIP before opening Relay.exe.");
+            var executable=Path.Combine(AppContext.BaseDirectory,"runtime","relay-runtime.exe");if(!File.Exists(executable))throw new Exception("The runtime folder is missing. Extract the entire Rynlo Windows ZIP before opening Rynlo.exe.");
             await InitWeb(chosen);
             if(closing)return;
             File.WriteAllText(Path.Combine(data,"settings.json"),JsonSerializer.Serialize(new Settings(hub.Text,root.Text,coding.Checked,desktop.Checked,shell.Checked,isLocal)));
@@ -64,7 +64,7 @@ internal sealed partial class RelayForm : Form {
             if(!p.Start())throw new Exception("Could not start the PC runtime.");
             p.BeginOutputReadLine();p.BeginErrorReadLine();
             await p.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new {state=data,origin=chosen,local=isLocal,root=root.Text,coding=coding.Checked,desktop=desktop.Checked,shell=shell.Checked,pair=pair.Text}));await p.StandardInput.FlushAsync();pair.Clear();SetRunning(true);SetStatus("Connecting to your hub…");
-        } catch(WebView2RuntimeNotFoundException){await StopRelay();SetStatus("Install Microsoft Edge WebView2 Runtime, then reopen Relay. See the app guide.",true);}
+        } catch(WebView2RuntimeNotFoundException){await StopRelay();SetStatus("Install Microsoft Edge WebView2 Runtime, then reopen Rynlo. See the app guide.",true);}
         catch(Exception ex){var error=ex.Message;await StopRelay();SetStatus(error,true);}
         finally{starting=false;if(runtime==null)SetRunning(false);}
     }

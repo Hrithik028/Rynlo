@@ -1,3 +1,30 @@
+# Rynlo identity release — 2026-11-05
+
+Live version: `cdf480ca-e328-4ae2-b9ef-171ad2e20a25`.
+
+- App renamed Rynlo with tagline Your workspace. Anywhere. New original vector mark applied to web navigation, favicon/PWA icons, Android launcher and headers, Windows header and executable icon. Editable SVG and PNG exports are in design/rynlo.
+- Android 0.7.1 (versionCode 5) build and lint passed. APK metadata reports Rynlo; app.relay.mobile and the prior signing certificate are retained for in-place updates. APK SHA-256: `34bd466cbbb756f397f53cfdb9d4d4abcba888009036876c31d0333a3c640307`.
+- Windows .NET publish succeeded; Rynlo.exe reports product Rynlo, version 0.7.1. Seven-size ICO validated. Packaged runtime self-test passed (web assets, coding SDK/CLI, and video codecs).
+- 38 backend tests and UI regressions passed. Live title, web manifest, SVG icon and downloaded APK hash verified. Hosted UI visually checked. Native device visual checks remain unperformed for this build.
+- Existing URLs, sessions, package IDs, API headers, local settings and connection scheme are unchanged. Release artifacts live in D:/Project/Relay/work/releases/0.7.1 and stay outside Git.
+
+## Previous verification
+
+# Simple workspace release — 2026-11-05
+
+Live version: `82eea127-5aa8-436a-b9db-225673bfa674` at https://relay-personal-hub.hrithik-jadhav.workers.dev.
+
+- 38 Workers tests passed, including owner-approved single-use phone invitations, expiry/rejection/rotation, cross-origin checks, saved-link validation/persistence, and sanitized Cursor API responses.
+- UI regression checks passed for escaping, provider routes, workspace filters, and existing task behaviour. Home, Cursor, and saving an automation link checked in the browser. Phone-width layout had no horizontal overflow.
+- Android 0.7.0 build and lint passed (0 errors; 2 localization warnings). 16 hub-boundary and 13 invitation-link validation checks passed. The certificate SHA-256 matches 0.6.2, with a higher version code for updates.
+- Live HTTPS checks passed: approve a simulated phone, issue its cookie, reject invitation replay, share/remove a saved automation link, and verify the downloaded APK hash. Test sessions were signed out and the temporary link removed.
+- APK SHA-256: `65d2f879539045a27f76a7079820ee8b21e6b8bb588ae058eed7a8ba0851f973`; size 25,319 bytes.
+- Applied the existing deployment with immediate Durable Object code update after observing Cloudflare's default deferred transition. No database migration or state reset.
+- Cursor API key is not configured. Website agent/automation links work with the user's Cursor sign-in; optional in-Relay listing has mock contract coverage but no live account test. Other provider bots are saved links, not imported histories or automatically executed jobs.
+- Physical Android camera/deep-link installation remains a user-device check. The Python local hub retains manual token sign-in; QR approval and synced saved links use the Cloudflare backend.
+
+## Previous release verification
+
 # Cloudflare delivery verification — 2026-11-03
 
 Deployed hub: https://relay-personal-hub.hrithik-jadhav.workers.dev

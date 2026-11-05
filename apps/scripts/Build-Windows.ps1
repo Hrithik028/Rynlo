@@ -18,5 +18,5 @@ try {
   Copy-Item -Path apps/windows/runtime/relay-runtime/* -Destination apps/windows/publish/runtime -Recurse -Force
   & apps/windows/publish/runtime/relay-runtime.exe --self-test
   if ($LASTEXITCODE) { throw 'Packaged runtime check failed.' }
-  Write-Output "Windows app: $repo\apps\windows\publish\Relay.exe"
+  Write-Output "Windows app: $repo\apps\windows\publish\Rynlo.exe"
 } finally { Pop-Location }

@@ -1,8 +1,8 @@
 {
-  "version": "0.6.2",
-  "file": "relay-android-0.6.2.apk",
-  "sha256": "48015f9a2083983520e4aa78e33aabc83c2bf90f16aa2d0d0ee2ad4a449d3643",
-  "bytes": 23099,
+  "version": "0.7.1",
+  "file": "rynlo-android-0.7.1.apk",
+  "sha256": "34bd466cbbb756f397f53cfdb9d4d4abcba888009036876c31d0333a3c640307",
+  "bytes": 25643,
   "minimum_android": 8,
   "signing": "development"
 }

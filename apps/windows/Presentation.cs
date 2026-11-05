@@ -28,12 +28,12 @@ internal sealed partial class RelayForm {
     readonly SoftButton connectionToggle=new(){Text="Connection",Width=120,Height=38,Enabled=false};
     string lastError="";
     void BuildShell(){
-        AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);Font=new("Segoe UI",10);ForeColor=Ink;BackColor=Canvas;Text="Relay — your work, within reach";Size=new(1380,940);MinimumSize=new(1080,720);StartPosition=FormStartPosition.CenterScreen;
+        AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);Font=new("Segoe UI",10);ForeColor=Ink;BackColor=Canvas;Text="Rynlo — Your workspace. Anywhere.";Icon=Icon.ExtractAssociatedIcon(Environment.ProcessPath!);Size=new(1380,940);MinimumSize=new(1080,720);StartPosition=FormStartPosition.CenterScreen;
         var stage=new Panel{Dock=DockStyle.Fill,Padding=new(1,0,0,0),BackColor=Line};stage.Controls.Add(web);stage.Controls.Add(welcome);
         var side=new Panel{Dock=DockStyle.Left,Width=336,BackColor=Color.White};side.Controls.Add(settings);connectionSidebar=side;
         var actions=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=114,Padding=new(24,10,20,8),BackColor=Color.White};StyleButton(start,true);StyleButton(stop);StyleButton(copyToken);actions.Controls.Add(start);actions.Controls.Add(stop);actions.Controls.Add(copyToken);side.Controls.Add(actions);
         var header=new Panel{Dock=DockStyle.Top,Height=88,BackColor=Color.White,Padding=new(24,12,24,12)};
-        var brand=Label("relay.",27,true);brand.Location=new(24,8);header.Controls.Add(brand);var tagline=Label("YOUR WORK, WITHIN REACH",7);tagline.ForeColor=Muted;tagline.Location=new(26,65);header.Controls.Add(tagline);
+        var brand=Label("Rynlo",27,true);brand.Location=new(24,8);header.Controls.Add(brand);var tagline=Label("Your workspace. Anywhere.",7);tagline.ForeColor=Muted;tagline.Location=new(26,65);header.Controls.Add(tagline);
         var navigation=new FlowLayoutPanel{Location=new(350,24),AutoSize=true,WrapContents=false};StyleButton(workspaces);StyleButton(pcAccess);navigation.Controls.Add(workspaces);navigation.Controls.Add(pcAccess);StyleButton(connectionToggle);navigation.Controls.Add(connectionToggle);connectionToggle.Click+=(_,_)=>{if(connectionSidebar!=null)connectionSidebar.Visible=!connectionSidebar.Visible;};header.Controls.Add(navigation);
         header.Controls.Add(badge);header.Resize+=(_,_)=>badge.Location=new(Math.Max(640,header.ClientSize.Width-badge.PreferredWidth-26),35);
         var footer=new Panel{Dock=DockStyle.Bottom,Height=52,Padding=new(24,0,24,0),BackColor=Color.White};footer.Controls.Add(status);
@@ -41,9 +41,9 @@ internal sealed partial class RelayForm {
         AddSection("01", "Connection");Add(local);Add(modeHint);
         AddTo(remoteFields,Label("Hub address",9,true));AddTo(remoteFields,hub);AddTo(remoteFields,Label("Pair this PC",9,true));AddTo(remoteFields,pair);AddTo(remoteFields,Hint("First connection only. Create a code in your hosted hub."));Add(remoteFields);
         AddSection("02", "Project folder");Add(Hint("Only projects inside this folder are discovered."));Add(root);StyleButton(browse);Add(browse);
-        browse.Click+=(_,_)=>{using var picker=new FolderBrowserDialog{Description="Choose the projects Relay can access",UseDescriptionForTitle=true,InitialDirectory=root.Text};if(picker.ShowDialog(this)==DialogResult.OK)root.Text=picker.SelectedPath;};
+        browse.Click+=(_,_)=>{using var picker=new FolderBrowserDialog{Description="Choose the projects Rynlo can access",UseDescriptionForTitle=true,InitialDirectory=root.Text};if(picker.ShowDialog(this)==DialogResult.OK)root.Text=picker.SelectedPath;};
         AddSection("03", "Access on this PC");AddPermission(coding,"Read sessions and review coding requests.");AddPermission(desktop,"View and control the unlocked desktop.");AddPermission(shell,"Run commands after your approval.");
-        Add(Hint("You choose what is enabled. Close Relay or disconnect to stop access."));
+        Add(Hint("You choose what is enabled. Close Rynlo or disconnect to stop access."));
         copyToken.Click+=(_,_)=>{var p=Path.Combine(data,"hub","owner-token");if(runtime is {HasExited:false} && isLocal && File.Exists(p)){Clipboard.SetText(File.ReadAllText(p).Trim());SetStatus("Owner token copied. Keep it private.");}};
         workspaces.Click+=(_,_)=>NavigateSection(false);pcAccess.Click+=(_,_)=>NavigateSection(true);
         foreach(var check in new[]{local,coding,desktop,shell})check.UseMnemonic=false;
@@ -64,7 +64,7 @@ internal sealed partial class RelayForm {
     void BuildWelcome(){
         var eyebrow=Label("ONE CONNECTION. TWO WAYS TO WORK.",9,true);eyebrow.ForeColor=Accent;eyebrow.Margin=new(0,18,0,18);welcome.Controls.Add(eyebrow);
         var title=Label("Your workspace.\nWithout the distance.",36,true);title.Margin=new(0,0,0,16);welcome.Controls.Add(title);
-        var intro=Label("Keep building from wherever you are. Connect this PC to Relay, then pick up your work from your phone.",12);intro.ForeColor=Muted;intro.MaximumSize=new(620,0);intro.Margin=new(0,0,0,28);welcome.Controls.Add(intro);
+        var intro=Label("Keep building from wherever you are. Connect this PC to Rynlo, then pick up your work from your phone.",12);intro.ForeColor=Muted;intro.MaximumSize=new(620,0);intro.Margin=new(0,0,0,28);welcome.Controls.Add(intro);
         var diagram=new ConnectionDiagram{Margin=new(0,0,0,18)};welcome.Controls.Add(diagram);
         var cards=new TableLayoutPanel{Height=174,ColumnCount=2,RowCount=1,Margin=new(0,0,0,24)};cards.ColumnStyles.Add(new(SizeType.Percent,50));cards.ColumnStyles.Add(new(SizeType.Percent,50));
         cards.Controls.Add(Feature("01 / WORKSPACES","Codex & Claude","Read your sessions, send instructions, and review requests before they run."),0,0);cards.Controls.Add(Feature("02 / PC ACCESS","Your desktop, anywhere","See your screen and use touch controls when PC access is enabled."),1,0);welcome.Controls.Add(cards);

@@ -1,1 +1,25 @@
-{"name": "Relay \u2014 Personal control room", "short_name": "Relay", "start_url": "/", "display": "standalone", "background_color": "#f7f8fc", "theme_color": "#6865df", "icons": [{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"}, {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}], "id": "/", "scope": "/"}
+{
+  "name": "Rynlo",
+  "short_name": "Rynlo",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#10121D",
+  "theme_color": "#171A29",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "id": "/",
+  "scope": "/",
+  "description": "Your workspace. Anywhere."
+}
