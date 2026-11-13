@@ -22,8 +22,40 @@ class CodingTests(unittest.TestCase):
     def test_requires_opt_in(self):
         self.device['coding_tools']={}
         with self.assertRaises(Problem):self.task()
+    def test_all_local_chat_scope_requires_separate_capability_and_is_read_only(self):
+        body=dict(kind='coding',provider='codex',project_id=self.project,operation='list',scope='all')
+        with self.assertRaises(Problem):self.hub.create_task(body)
+        self.device['coding_tools']['codex_all_chats']=True
+        task=self.hub.create_task(dict(body,cursor='next-page',archived=True))
+        self.assertEqual(task['payload']['cursor'],'next-page');self.assertTrue(task['payload']['archived'])
+        for extra in ({'operation':'run','prompt':'test'},{'provider':'claude'},{'cursor':{}},{'archived':'false'}):
+            with self.assertRaises(Problem):self.hub.create_task(dict(body,**extra))
+        self.device['coding_tools']['codex_all_chats']=False
+        self.assertIsNone(self.hub.claim(self.device)['task']);self.assertEqual(task['status'],'failed')
     def test_rejects_gemini(self):
         with self.assertRaises(Problem):self.hub.create_task(dict(kind='coding',provider='gemini',project_id=self.project,operation='list'))
+    def test_resume_requires_updated_agent_and_is_rechecked_at_claim(self):
+        body=dict(kind='coding',provider='codex',project_id=self.project,operation='run',session_id='saved-chat',prompt='Continue',continuation='resume')
+        with self.assertRaises(Problem):self.hub.create_task(body)
+        self.device['coding_tools']['codex_resume']=True
+        for extra in ({'provider':'claude'},{'operation':'read'},{'session_id':''},{'continuation':'bad'},{'session_cwd':{}},{'session_cwd':'bad\x00path'}):
+            with self.assertRaises(Problem):self.hub.create_task(dict(body,**extra))
+        task=self.hub.create_task(dict(body,session_cwd=str(self.root/'original')));self.assertEqual(task['payload']['continuation'],'resume')
+        self.assertEqual(task['payload']['cwd'],str(self.root/'original'))
+        self.assertEqual(task['status'],'pending');self.assertIsNone(self.hub.claim(self.device)['task'])
+        self.hub.decide(task['id'],'approve');self.device['coding_tools']['codex_resume']=False
+        self.assertIsNone(self.hub.claim(self.device)['task']);self.assertEqual(task['status'],'failed')
+    def test_local_chat_continuation_requires_capability_review_and_claim_recheck(self):
+        body=dict(kind='coding',provider='codex',project_id=self.project,operation='run',session_id='saved-chat',prompt='Continue',fork_local_chat='true')
+        with self.assertRaises(Problem):self.hub.create_task(body)
+        self.device['coding_tools']['codex_all_chats']=True
+        for extra in ({'provider':'claude'},{'operation':'read'},{'session_id':''},{'scope':'all'}):
+            with self.assertRaises(Problem):self.hub.create_task(dict(body,**extra))
+        task=self.hub.create_task(body)
+        self.assertTrue(task['payload']['fork_local_chat']);self.assertEqual(task['status'],'pending')
+        self.assertIsNone(self.hub.claim(self.device)['task']);self.hub.decide(task['id'],'approve')
+        self.device['coding_tools']['codex_all_chats']=False
+        self.assertIsNone(self.hub.claim(self.device)['task']);self.assertEqual(task['status'],'failed')
     def test_no_execution_before_review(self):
         t=self.task();self.assertIsNone(self.hub.claim(self.device)['task']);self.hub.decide(t['id'],'approve')
         self.assertEqual(self.hub.claim(self.device)['task']['id'],t['id'])
@@ -82,11 +114,116 @@ class FakeRPC:
         self.calls.append((method,params))
         if method=='thread/read':return {'thread':{'id':'old','cwd':self.thread_cwd,'status':{'type':'idle'}}}
         if method in ('thread/start','thread/fork'):return {'thread':{'id':'fork'}}
+        if method=='thread/resume':return {'thread':{'id':params['threadId'],'status':{'type':'idle'}}}
         if method=='turn/start':return {'turn':{'id':'turn'}}
         return {}
     def send(self,msg):self.sent.append(msg)
     def receive(self,*a):return self.messages.pop(0) if self.messages else None
 class ProtocolTests(unittest.TestCase):
+    def test_resume_appends_to_same_id_without_forking(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory).resolve();FakeRPC.thread_cwd=str(root);FakeRPC.calls=[]
+            a=Agent('http://127.0.0.1:8787',root/'agent.json',[root],allow_coding=True)
+            task={'id':'test','lease':'lease','payload':{'provider':'codex','operation':'run','cwd':str(root),'session_id':'old','continuation':'resume','prompt':'Continue','timeout':60}}
+            with patch('coding.RPC',FakeRPC),patch.object(a,'attach_job',return_value=None),patch.object(a,'kill_tree'),patch.object(a.coding,'progress',return_value=None):
+                for _ in range(2):
+                    FakeRPC.messages=[{'method':'turn/completed','params':{'threadId':'old','turn':{'id':'turn','status':'completed'}}}]
+                    _,result,code=a.coding.codex(task,['codex'],root)
+                    self.assertEqual(result['session_id'],'old');self.assertEqual(code,0)
+            self.assertNotIn('thread/fork',[method for method,_ in FakeRPC.calls])
+            self.assertEqual(sum(method=='thread/resume' for method,_ in FakeRPC.calls),2)
+            self.assertIn(('thread/resume',{'threadId':'old','cwd':str(root),'sandbox':'workspace-write','approvalPolicy':'on-request','excludeTurns':True}),FakeRPC.calls)
+    def test_resume_refuses_active_chat_or_unexpected_identity_before_sending(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory).resolve();a=Agent('http://127.0.0.1:8787',root/'agent.json',[root],allow_coding=True)
+            for scenario in ('active-before','active-after','different-id'):
+                calls=[]
+                def call(peer,method,params,timeout=30):
+                    calls.append(method)
+                    if method=='thread/read':return {'thread':{'id':'old','cwd':str(root),'status':{'type':'active' if scenario=='active-before' else 'idle'}}}
+                    if method=='thread/resume':return {'thread':{'id':'wrong' if scenario=='different-id' else 'old','status':{'type':'active' if scenario=='active-after' else 'idle'}}}
+                    return {}
+                with patch('coding.RPC',FakeRPC),patch.object(FakeRPC,'call',call),patch.object(a,'attach_job',return_value=None),patch.object(a,'kill_tree'):
+                    with self.assertRaises(ValueError):a.coding.codex({'payload':{'operation':'run','session_id':'old','continuation':'resume'}},['codex'],root)
+                self.assertNotIn('turn/start',calls);self.assertNotIn('thread/fork',calls)
+    def test_explicit_local_fork_preserves_source_and_requires_allowed_destination(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory).resolve();FakeRPC.thread_cwd=str(root.parent);FakeRPC.calls=[]
+            FakeRPC.messages=[{'method':'turn/completed','params':{'threadId':'fork','turn':{'id':'turn','status':'completed'}}}]
+            a=Agent('http://127.0.0.1:8787',root/'agent.json',[root],allow_coding=True,allow_all_codex_chats=True)
+            task={'id':'test','lease':'lease','payload':{'provider':'codex','operation':'run','cwd':str(root),'session_id':'old','fork_local_chat':True,'prompt':'Continue','timeout':60}}
+            with patch('coding.RPC',FakeRPC),patch('coding.executable',return_value=['codex']),patch.object(a,'attach_job',return_value=None),patch.object(a,'kill_tree'),patch.object(a.coding,'progress',return_value=None):
+                result=a.coding.run(task)
+                self.assertEqual(result['coding_result']['session_id'],'fork')
+                self.assertIn(('thread/fork',{'threadId':'old','cwd':str(root),'sandbox':'workspace-write','approvalPolicy':'on-request'}),FakeRPC.calls)
+                self.assertNotIn('thread/resume',[method for method,_ in FakeRPC.calls])
+                task['payload']['continuation']='resume'
+                with self.assertRaisesRegex(ValueError,'original project'):a.coding.run(task)
+                original=root/'original';original.mkdir();FakeRPC.thread_cwd=str(original);task['payload']['cwd']=str(original)
+                FakeRPC.messages=[{'method':'turn/completed','params':{'threadId':'old','turn':{'id':'turn','status':'completed'}}}]
+                resumed=a.coding.run(task)
+                self.assertEqual(resumed['coding_result']['session_id'],'old')
+                self.assertIn(('thread/resume',{'threadId':'old','cwd':str(original),'sandbox':'workspace-write','approvalPolicy':'on-request','excludeTurns':True}),FakeRPC.calls)
+                task['payload']['cwd']=str(root.parent)
+                with self.assertRaises(ValueError):a.coding.run(task)
+                a.coding.all_codex_chats=False;task['payload']['cwd']=str(root)
+                with self.assertRaises(ValueError):a.coding.run(task)
+    def test_large_project_labels_reduce_page_size_without_losing_cursor(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory).resolve();a=Agent('http://127.0.0.1:8787',root/'agent.json',[root],allow_coding=True,allow_all_codex_chats=True)
+            limits=[]
+            def call(peer,method,params,timeout=30):
+                if method!='thread/list':return {}
+                limits.append(params['limit']);self.assertEqual(params['cursor'],'start')
+                return {'data':[{'id':str(i),'cwd':'x'*1000,'name':'x'*200} for i in range(params['limit'])],'nextCursor':str(params['limit'])}
+            with patch('coding.RPC',FakeRPC),patch.object(FakeRPC,'call',call),patch('coding.chat_project',return_value={'id':'x'*1000,'name':'x'*200,'path':'x'*1000}),patch.object(a,'attach_job',return_value=None),patch.object(a,'kill_tree'):
+                _,result,_=a.coding.codex({'payload':{'operation':'list','scope':'all','cursor':'start'}},['codex'],root)
+            self.assertEqual(limits,[25,12]);self.assertEqual(len(result['sessions']),12);self.assertEqual(result['next_cursor'],'12')
+    def test_history_is_paged_by_items_and_carries_older_cursor(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory).resolve();a=Agent('http://127.0.0.1:8787',root/'agent.json',[root],allow_coding=True)
+            def call(peer,method,params,timeout=30):
+                if method=='thread/read':return {'thread':{'cwd':str(root)}}
+                if method=='thread/items/list':
+                    self.assertEqual(params,{'threadId':'chat','limit':20,'sortDirection':'desc','cursor':'older'})
+                    return {'data':[{'item':{'type':'agentMessage','text':'Answer'}},{'item':{'type':'commandExecution','aggregatedOutput':'not chat text'}},{'item':{'type':'userMessage','content':[{'type':'text','text':'Question'}]}}],'nextCursor':'next'}
+                self.assertNotEqual(method,'thread/turns/list');return {}
+            with patch('coding.RPC',FakeRPC),patch.object(FakeRPC,'call',call),patch.object(a,'attach_job',return_value=None),patch.object(a,'kill_tree'):
+                output,result,code=a.coding.codex({'payload':{'operation':'read','session_id':'chat','cursor':'older'}},['codex'],root)
+            self.assertLess(output.index('Question'),output.index('Answer'));self.assertNotIn('not chat text',output);self.assertEqual(result['next_cursor'],'next');self.assertEqual(code,0)
+            self.assertEqual([m['role'] for m in result['messages']],['user','assistant'])
+            self.assertEqual([m['text'] for m in result['messages']],['Question','Answer'])
+    def test_chat_bubbles_bound_large_unicode_messages(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory).resolve();a=Agent('http://127.0.0.1:8787',root/'agent.json',[root],allow_coding=True)
+            def call(peer,method,params,timeout=30):
+                if method=='thread/read':return {'thread':{'cwd':str(root)}}
+                if method=='thread/items/list':return {'data':[{'item':{'id':'message','type':'agentMessage','text':'\U0001f600'*100000}}]}
+                return {}
+            with patch('coding.RPC',FakeRPC),patch.object(FakeRPC,'call',call),patch.object(a,'attach_job',return_value=None),patch.object(a,'kill_tree'):
+                _,result,_=a.coding.codex({'payload':{'operation':'read','session_id':'chat'}},['codex'],root)
+            self.assertLess(len(json.dumps(result)),60000);self.assertTrue(result['messages'][0]['truncated']);self.assertEqual(result['messages'][0]['id'],'message')
+    def test_all_local_lists_cross_project_chats_and_forwards_pagination(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory).resolve();a=Agent('http://127.0.0.1:8787',root/'agent.json',[root],allow_coding=True,allow_all_codex_chats=True)
+            def call(peer,method,params,timeout=30):
+                if method=='thread/list':
+                    self.assertNotIn('cwd',params);self.assertEqual(params['cursor'],'cursor-1');self.assertTrue(params['archived']);self.assertEqual(params['modelProviders'],[]);self.assertIn('appServer',params['sourceKinds'])
+                    return {'data':[{'id':'outside','cwd':str(root.parent),'name':'Other project'}],'nextCursor':'cursor-2'}
+                return {}
+            with patch('coding.RPC',FakeRPC),patch.object(FakeRPC,'call',call),patch.object(a,'attach_job',return_value=None),patch.object(a,'kill_tree'):
+                _,result,code=a.coding.codex({'payload':{'operation':'list','scope':'all','cursor':'cursor-1','archived':True}},['codex'],root)
+            self.assertEqual(result['sessions'][0]['cwd'],str(root.parent));self.assertEqual(result['next_cursor'],'cursor-2');self.assertEqual(code,0)
+    def test_all_local_reads_do_not_grant_cross_project_execution(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory).resolve();FakeRPC.thread_cwd=str(root.parent)
+            a=Agent('http://127.0.0.1:8787',root/'agent.json',[root],allow_coding=True,allow_all_codex_chats=True)
+            with patch('coding.RPC',FakeRPC),patch.object(a,'attach_job',return_value=None),patch.object(a,'kill_tree'):
+                _,_,code=a.coding.codex({'payload':{'operation':'read','scope':'all','session_id':'other'}},['codex'],root);self.assertEqual(code,0)
+                with self.assertRaises(ValueError):a.coding.codex({'payload':{'operation':'run','scope':'all','session_id':'other'}},['codex'],root)
+                with self.assertRaises(ValueError):a.coding.codex({'payload':{'operation':'run','scope':'project','session_id':'other'}},['codex'],root)
+                a.coding.all_codex_chats=False
+                with self.assertRaises(ValueError):a.coding.codex({'payload':{'operation':'read','scope':'all','session_id':'other'}},['codex'],root)
     def test_codex_waits_for_explicit_decision_and_forks(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory).resolve();FakeRPC.calls=[];FakeRPC.sent=[];FakeRPC.thread_cwd=str(root)

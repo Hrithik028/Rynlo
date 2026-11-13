@@ -1,4 +1,6 @@
+import { CursorAccess } from './cursor.js';
 import { Workspace } from './workspace.js';
+import { Connections } from './connections.js';
 import { timingSafeEqual } from 'node:crypto';
 import { Problem, require, digest, uid, token, now } from './utils.js';
 import { RemoteSessions, report as remote_report } from './remote.js';
@@ -41,6 +43,8 @@ export class Hub {
     this.owner_hash=digest(ownerSecret(env));
     if(metadata.owner_hash!==this.owner_hash){this.sessions={};this.state.pairs={};}
     this.workspace=new Workspace(this,metadata.owner_hash===this.owner_hash?metadata.workspace:{links:metadata.workspace?.links||[]});
+    this.connections=new Connections(this,metadata.owner_hash===this.owner_hash?metadata.connections:{});
+    this.cursor=new CursorAccess(this,metadata.owner_hash===this.owner_hash?metadata.cursor:{});
     this.remote=new RemoteSessions(this,env);
     for(const device of Object.values(this.state.devices))delete device.remote_report;
     for(const task of Object.values(this.state.tasks)){
@@ -52,7 +56,7 @@ export class Hub {
   }
   serial(operation){const result=this.tail.then(operation);this.tail=result.catch(()=>{});return result;}
   save(){
-    const records=new Map([['meta',JSON.stringify({events:this.state.events,pairs:this.state.pairs,owner_hash:this.owner_hash,workspace:{links:this.workspace.links,joins:this.workspace.joins}})]]);
+    const records=new Map([['meta',JSON.stringify({events:this.state.events,pairs:this.state.pairs,owner_hash:this.owner_hash,cursor:this.cursor.saved,workspace:{links:this.workspace.links,joins:this.workspace.joins},connections:{requests:this.connections.requests,rates:this.connections.rates}})]]);
     for(const kind of ['devices','projects','tasks'])for(const [id,value] of Object.entries(this.state[kind]))records.set(kind+':'+id,JSON.stringify(value));
     for(const kind of ['sessions','attempts','cache'])for(const [id,value] of Object.entries(this[kind]))records.set(kind+':'+id,JSON.stringify(value));
     const write=()=>{
@@ -89,7 +93,7 @@ export class Hub {
       const {token_hash,desktop_config,desktop_report,remote_report,...safe}=d;
       return {...safe,online:stamp-(d.seen||0)<40,desktop:profile(d,this.env.RELAY_DESKTOP_URL||''),remote:{...(d.remote_report||{}),enabled:this.remote.available(d,stamp)}};
     });
-    return {workspace_links:this.workspace.links,cursor_connected:Boolean(this.env.CURSOR_API_KEY),phone_pairing:true,devices,projects:Object.values(this.state.projects),tasks:Object.values(this.state.tasks).sort((a,b)=>b.created-a.created).slice(0,200),events:this.state.events,providers:this.providers(),desktop_url:gateway_url(this.env.RELAY_DESKTOP_URL||'')?this.env.RELAY_DESKTOP_URL:'',public_url:this.env.RELAY_PUBLIC_URL||'',version:'0.6.2-cloudflare'};
+    return {workspace_links:this.workspace.links,cursor_connected:this.cursor.status().connected,cursor_connection:this.cursor.status(),phone_pairing:true,devices,projects:Object.values(this.state.projects),tasks:Object.values(this.state.tasks).sort((a,b)=>b.created-a.created).slice(0,200),events:this.state.events,providers:this.providers(),desktop_url:gateway_url(this.env.RELAY_DESKTOP_URL||'')?this.env.RELAY_DESKTOP_URL:'',public_url:this.env.RELAY_PUBLIC_URL||'',version:'0.6.2-cloudflare'};
   }
   providers(){return Object.entries(PROVIDERS).map(([id,[name,category,key_env,model_env]])=>({id,name,category,key_env,model_env,configured:Boolean(this.env[key_env]),model:model_env?this.env[model_env]||'':'',verified:Boolean(this.cache[id]),last_sync:this.cache[id]?.time??null,resources:this.cache[id]?.resources||[]}));}
   pair_code(){const value=token(18);this.state.pairs=Object.fromEntries(Object.entries(this.state.pairs).filter(([,expiry])=>expiry>now()));this.state.pairs[digest(value)]=now()+600;this.save();return {code:value,expires_in:600};}
@@ -102,7 +106,7 @@ export class Hub {
     const roots=data.roots??[],projects=data.projects??[];
     require(Array.isArray(roots)&&Array.isArray(projects)&&projects.every(object),'Invalid project inventory.');
     // Prepare the complete update before changing capabilities or ending a viewer.
-    const stamp=now(),update={seen:stamp,shell_enabled:Boolean(data.shell_enabled),coding_tools:Object.fromEntries(['codex','claude'].map(p=>[p,data.coding_tools?.[p]===true])),roots:roots.slice(0,20).map(p=>text(p).slice(0,2000))};
+    const stamp=now(),update={seen:stamp,shell_enabled:Boolean(data.shell_enabled),coding_tools:Object.fromEntries(['codex','claude','codex_all_chats','codex_resume'].map(p=>[p,data.coding_tools?.[p]===true])),roots:roots.slice(0,20).map(p=>text(p).slice(0,2000))};
     if('desktop' in data)update.desktop_report=sanitize_report(data.desktop);
     if('native_desktop' in data)update.remote_report=remote_report(data.native_desktop);
     const inventory={};for(const project of projects.slice(0,300)){
@@ -137,7 +141,22 @@ export class Hub {
         const provider=data.provider,operation=data.operation||'run',session=text(data.session_id),prompt=text(data.prompt).trim(),model=text(data.model).trim();
         require(['codex','claude'].includes(provider),'Choose Codex or Claude Code.');require(device.coding_tools?.[provider]&&!device.revoked,'Enable coding access and install this CLI on the computer first.');require(now()-(device.seen||0)<40,'This computer is offline.',409);
         require(['list','read','run'].includes(operation),'Unsupported coding action.');require(!session||/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,119}$/.test(session),'Invalid session ID.');require(operation!=='read'||session,'Choose a session to read.');require(operation!=='run'||(prompt&&prompt.length<=16000),'Enter an instruction, up to 16,000 characters.');require(model.length<=150,'Model ID is too long.');
+        const scope=data.scope??'project',cursor=data.cursor??'',archived=data.archived??false;
+        require(['project','all'].includes(scope),'Invalid chat scope.');
+        require(scope!=='all'||(provider==='codex'&&operation!=='run'&&device.coding_tools.codex_all_chats),'Enable all-local Codex chat reading on this PC. It does not allow running outside selected projects.');
+        require(typeof cursor==='string'&&cursor.length<=4000&&typeof archived==='boolean','Invalid chat page.');
+        require((!cursor||(provider==='codex'&&['list','read'].includes(operation)))&&(!archived||(provider==='codex'&&operation==='list')),'Chat filters apply only to Codex browsing.');
+        const forkLocal=data.fork_local_chat===true||data.fork_local_chat==='true';
+        require(!forkLocal||(provider==='codex'&&operation==='run'&&scope==='project'&&session&&device.coding_tools.codex_all_chats),'Choose a local Codex chat and an allowed destination project.');
+        const continuation=data.continuation??'fork';
+        require(['fork','resume'].includes(continuation),'Invalid chat continuation mode.');
+        require(continuation!=='resume'||(provider==='codex'&&operation==='run'&&session&&device.coding_tools.codex_resume),'Update the coding agent on this PC to continue the same chat.');
+        const sessionCwd=data.session_cwd??'';
+        require(typeof sessionCwd==='string'&&sessionCwd.length<=4000&&!sessionCwd.includes('\0'),'Invalid original chat folder.');
+        require(!sessionCwd||continuation==='resume','Original chat folder applies only to same-chat replies.');
         payload={provider,operation,session_id:session,prompt,model,cwd:project.path,timeout:Math.min(1800,Math.max(30,integer(data.timeout,600)))};title=(provider[0].toUpperCase()+provider.slice(1)+' · '+(operation==='run'?prompt:operation+' sessions')).slice(0,120);
+        if(sessionCwd)payload.cwd=sessionCwd;
+        Object.assign(payload,{scope,cursor,archived,fork_local_chat:forkLocal,continuation});
       }
     }else if(kind==='ai'){
       const provider=data.provider;require(['openai','anthropic'].includes(provider),'Choose an AI provider.');require(this.env[PROVIDERS[provider][2]],'Configure the provider key on the hub first.');
@@ -160,7 +179,7 @@ export class Hub {
     const active=Object.values(this.state.tasks).find(t=>t.device_id===device.id&&t.status==='running');if(active)return {task:null,active:{id:active.id,lease:active.lease}};
     for(const task of Object.values(this.state.tasks))if(task.device_id===device.id&&task.status==='queued'){
       if(task.expires<now()){task.status='expired';continue;}
-      const enabled=task.kind==='coding'?device.coding_tools?.[task.payload.provider]:device.shell_enabled;
+      const enabled=task.kind==='coding'?device.coding_tools?.[task.payload.provider]&&(!(task.payload.scope==='all'||task.payload.fork_local_chat)||device.coding_tools?.codex_all_chats)&&(task.payload.continuation!=='resume'||device.coding_tools?.codex_resume):device.shell_enabled;
       if(!enabled){Object.assign(task,{status:'failed',exit_code:-1,finished:now(),output:'The computer disabled this capability before execution.'});this.event('Task refused',task.title);continue;}
       Object.assign(task,{status:'running',started:now(),lease:uid()});this.event('Command started',task.title);this.save();return {task};
     }

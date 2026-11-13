@@ -59,20 +59,5 @@ export class Workspace {
     const saved = {id:uid(), ...link}; this.links.push(saved); this.hub.save(); return saved;
   }
   deleteLink(id) { this.links = this.links.filter(v => v.id !== id); this.hub.save(); return {ok:true}; }
-  async cursor(cursor = '') {
-    require(this.hub.env.CURSOR_API_KEY, 'Cursor sync is not connected. You can still open your agents and automations on Cursor.', 409);
-    require(typeof cursor === 'string' && cursor.length <= 500, 'Invalid page.');
-    let response;
-    try {
-      response = await fetch('https://api.cursor.com/v1/agents?limit=50' + (cursor ? '&cursor='+encodeURIComponent(cursor) : ''), {
-        headers:{Authorization:'Basic '+Buffer.from(this.hub.env.CURSOR_API_KEY+':').toString('base64')},
-        redirect:'error', signal:AbortSignal.timeout(15000),
-      });
-    } catch { require(false, 'Cursor is unreachable. Try again later.', 502); }
-    require(response.ok, response.status === 401 || response.status === 403 ? 'Check the Cursor API key configured on your hub.' : 'Cursor could not load your agents. Try again later.', 502);
-    let raw;
-    try { raw = await response.json(); } catch { require(false, 'Cursor returned an unreadable response.', 502); }
-    require(Array.isArray(raw.items || raw.agents), 'Cursor returned an unexpected response.', 502);
-    return {items:(raw.items || raw.agents).slice(0,50).filter(v => typeof v.id === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(v.id)).map(v => ({id:v.id,name:String(v.name || 'Cursor agent').slice(0,200),status:String(v.status || 'Unknown').slice(0,40),url:'https://cursor.com/agents/'+encodeURIComponent(v.id)})), nextCursor:typeof raw.nextCursor === 'string' ? raw.nextCursor.slice(0,500) : ''};
-  }
+  async cursor(cursor = '') { return this.hub.cursor.agents(cursor); }
 }

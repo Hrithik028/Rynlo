@@ -1,8 +1,8 @@
 {
-  "version": "0.7.1",
-  "file": "rynlo-android-0.7.1.apk",
-  "sha256": "34bd466cbbb756f397f53cfdb9d4d4abcba888009036876c31d0333a3c640307",
-  "bytes": 25643,
+  "version": "0.7.3",
+  "file": "rynlo-android-0.7.3.apk",
+  "sha256": "d71afb6469fe1b0bdef6ceb6b50c8a9fc6c26eeca8fc2ba11a658fcaf84d49e4",
+  "bytes": 27319,
   "minimum_android": 8,
   "signing": "development"
 }

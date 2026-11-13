@@ -25,10 +25,10 @@ function empty(icon,title,text,button=''){
  return '<div class="empty"><div class="empty-icon">'+icon+'</div><h3>'+title+'</h3><p>'+text+'</p>'+button+'</div>';
 }
 async function api(path,body){
- const response=await fetch(path,{method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json','X-Relay-Request':'1'},body:body===undefined?undefined:JSON.stringify(body),credentials:'same-origin'});
+ const response=await fetch(path,{method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json','X-Relay-Request':'1',...(window.rynloAccountMode?{'X-Rynlo-Workspace':window.rynloActiveWorkspace||''}:{})},body:body===undefined?undefined:JSON.stringify(body),credentials:'same-origin'});
  const data=await response.json();
  if(!response.ok){
-  if(response.status===401 && path!='/api/login') showLogin();
+  if(response.status===401 && path!='/api/login'){if(window.rynloAccountMode)window.resetRynloAccount();showLogin();}
   throw new Error(data.error||'The request did not complete.');
  }
  return data;
@@ -37,22 +37,28 @@ function toast(text){
  $('#toast').textContent=text; $('#toast').classList.remove('hidden');
  clearTimeout(toast.timer); toast.timer=setTimeout(()=>$('#toast').classList.add('hidden'),4200);
 }
-function showLogin(){ connected=false; $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); }
+function showLogin(){ connected=false; $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); window.renderRynloAccountEntry?.(); }
 function showApp(){ $('#login').classList.add('hidden'); $('#app').classList.remove('hidden'); }
 async function refresh(){
  try{
-  state=await api('/api/state'); connected=true; showApp();
-  $('#connection').innerHTML='<i></i>Hub connected'; $('#connection').classList.remove('offline');
+  await window.rynloAccountReady;
+  if(window.rynloAccountMode&&!window.rynloWorkspaceReady){showLogin();return;}
+  const epoch=window.rynloAccountEpoch;const nextState=await api('/api/state');
+  if(epoch!==window.rynloAccountEpoch)return;
+  state=nextState;await window.syncRynloAccount?.(state); connected=true; showApp();
+  $('#connection').innerHTML='<i></i>'+ (state.account_mode?'Workspace connected':'Hub connected'); $('#connection').classList.remove('offline');
   $('#project-count').textContent=state.projects.length;
   $('#decision-count').textContent=state.tasks.filter(t=>t.status==='pending'||t.status==='running'&&t.coding_approval&&!t.coding_answer).length;
-  $('#footer-mode').textContent=state.public_url?'Private remote hub':'Local preview · remote access not configured';
+  $('#footer-mode').textContent=state.account_mode?'Account preview · local only':state.public_url?'Private remote hub':'Local preview · remote access not configured';
   const editing=$('#view').contains(document.activeElement) && ['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName);
   if(!editing) render();
   if(modalTask) renderTaskBody(modalTask);
+  if(typeof codingChatSync==='function')codingChatSync();
  }catch(error){
   console.error('Rynlo refresh failed:',error.message);
   $('#connection').innerHTML='<i></i>Hub unreachable'; $('#connection').classList.add('offline');
   connected=false;
+  if(typeof codingChatRender==='function')codingChatRender();
  }
 }
 function projectsList(projects){
@@ -103,7 +109,8 @@ function render(){
  if(cursorExpanded&&document.querySelector('.cursor-sync'))document.querySelector('.cursor-sync').open=true;
 }
 function openModal(title,body,eyebrow='WORKSPACE'){
- modalTask=null; $('#modal-title').textContent=title; $('#modal-eyebrow').textContent=eyebrow; $('#modal-body').innerHTML=body; $('#modal').classList.remove('task-review','phone-connect-modal'); delete $('#modal-body').dataset.taskSignature;
+ if(typeof codingChatReset==='function')codingChatReset();
+ modalTask=null; $('#modal-title').textContent=title; $('#modal-eyebrow').textContent=eyebrow; $('#modal-body').innerHTML=body; $('#modal').classList.remove('task-review','phone-connect-modal','coding-chat-modal'); delete $('#modal-body').dataset.taskSignature;
  if(!$('#modal').open) $('#modal').showModal();
 }
 function closeModal(){ $('#modal').close(); modalTask=null; }
@@ -137,7 +144,7 @@ function renderTaskBody(id){
  const provider=payload.provider==='claude'?'claude':payload.provider==='codex'?'codex':'pc';
  const name=provider==='codex'?'Codex':provider==='claude'?'Claude Code':t.kind==='shell'?'PC command':payload.provider||'Deployment';
  $('#modal-title').textContent=t.kind==='coding'?name+' request':t.title;$('#modal-eyebrow').textContent=project?.name||'REQUEST DETAILS';
- body.innerHTML='<div class="review-header tone-'+provider+'"><span class="assistant-icon">'+uiIcon(provider==='pc'?'terminal':provider==='codex'?'code':'spark')+'</span><div><strong>'+escape(name)+'</strong><p>'+escape(project?.name||payload.cwd||'Your workspace')+'</p></div>'+badge(t.status)+'</div>'+(t.device_id&&!d?.online?'<div class="notice">This computer is offline. Its last reported task state may be stale.</div>':'')+'<div class="review-layout"><div class="review-main"><section class="review-section"><div class="section-heading"><h3>'+uiIcon('review')+' '+(payload.operation==='read'?'Session history request':'Instruction')+'</h3></div><pre class="instruction-copy">'+escape(payload.command||payload.prompt||payload.service_id||payload.operation||'')+'</pre></section><section class="review-section"><div class="section-heading"><h3>'+uiIcon('terminal')+' Output</h3><small>'+(t.status==='running'?'Updates while this window is open':'Reported by your computer or provider')+'</small></div><pre class="terminal-output" tabindex="0" aria-label="Task output">'+codePreview(t.output||({'pending':'Waiting for your decision.','queued':'Approved. Waiting for the computer or provider.','running':'Task started. Waiting for output.'}[t.status]||'No output recorded.'))+'</pre></section>'+codingApproval(t)+'</div><aside class="review-context"><span class="eyebrow">REQUEST CONTEXT</span><dl><dt>Computer</dt><dd>'+escape(d?.name||'Hub provider')+'</dd><dt>Created</dt><dd>'+date(t.created)+'</dd><dt>Folder</dt><dd>'+escape(payload.cwd||project?.path||'Not applicable')+'</dd><dt>Model</dt><dd>'+escape(payload.model||'Tool default')+'</dd><dt>Exit code</dt><dd>'+escape(t.exit_code??'Not reported')+'</dd>'+(payload.session_id?'<dt>Source session</dt><dd>'+escape(payload.session_id)+'</dd>':'')+'</dl><p>Only reported output is shown here. Review each permission request before allowing it.</p></aside></div><div class="review-actions">'+(t.status==='pending'?'<span>Review the instruction before it runs.</span>'+action('reject','Reject',t.id)+action('approve','Approve & run '+uiIcon('arrow'),t.id,'primary'):['queued','running'].includes(t.status)&&!(!['shell','coding'].includes(t.kind)&&t.status==='running')?'<span>'+escape(t.cancel_requested?'Cancellation requested.':'You can stop this request.')+'</span>'+(t.cancel_requested?'':action('cancel','Cancel task',t.id,'danger')):'<span>'+escape(t.status==='succeeded'?'Request completed.':'This request is '+t.status+'.')+'</span>'+action('close','Done'))+'</div>';
+ body.innerHTML='<div class="review-header tone-'+provider+'"><span class="assistant-icon">'+uiIcon(provider==='pc'?'terminal':provider==='codex'?'code':'spark')+'</span><div><strong>'+escape(name)+'</strong><p>'+escape(payload.operation==='read'&&t.coding_result?.cwd?t.coding_result.cwd:project?.name||payload.cwd||'Your workspace')+'</p></div>'+badge(t.status)+'</div>'+(t.device_id&&!d?.online?'<div class="notice">This computer is offline. Its last reported task state may be stale.</div>':'')+'<div class="review-layout"><div class="review-main"><section class="review-section"><div class="section-heading"><h3>'+uiIcon('review')+' '+(payload.operation==='read'?'Session history request':'Instruction')+'</h3></div><pre class="instruction-copy">'+escape(payload.command||payload.prompt||payload.service_id||payload.operation||'')+'</pre></section><section class="review-section"><div class="section-heading"><h3>'+uiIcon('terminal')+' Output</h3><small>'+(t.status==='running'?'Updates while this window is open':'Reported by your computer or provider')+'</small></div><pre class="terminal-output" tabindex="0" aria-label="Task output">'+codePreview(t.output||({'pending':'Waiting for your decision.','queued':'Approved. Waiting for the computer or provider.','running':'Task started. Waiting for output.'}[t.status]||'No output recorded.'))+'</pre>'+codingHistoryNavigation(t)+'</section>'+codingApproval(t)+'</div><aside class="review-context"><span class="eyebrow">REQUEST CONTEXT</span><dl><dt>Computer</dt><dd>'+escape(d?.name||'Hub provider')+'</dd><dt>Created</dt><dd>'+date(t.created)+'</dd><dt>Folder</dt><dd>'+escape(payload.operation==='read'&&t.coding_result?.cwd?t.coding_result.cwd:payload.cwd||project?.path||'Not applicable')+'</dd><dt>Model</dt><dd>'+escape(payload.model||'Tool default')+'</dd><dt>Exit code</dt><dd>'+escape(t.exit_code??'Not reported')+'</dd>'+(payload.session_id?'<dt>Source session</dt><dd>'+escape(payload.session_id)+'</dd>':'')+'</dl><p>Only reported output is shown here. Review each permission request before allowing it.</p></aside></div><div class="review-actions">'+(t.status==='pending'?'<span>Review the instruction before it runs.</span>'+action('reject','Reject',t.id)+action('approve','Approve & run '+uiIcon('arrow'),t.id,'primary'):['queued','running'].includes(t.status)&&!(!['shell','coding'].includes(t.kind)&&t.status==='running')?'<span>'+escape(t.cancel_requested?'Cancellation requested.':'You can stop this request.')+'</span>'+(t.cancel_requested?'':action('cancel','Cancel task',t.id,'danger')):'<span>'+escape(t.status==='succeeded'?'Request completed.':'This request is '+t.status+'.')+'</span>'+action('close','Done'))+'</div>';
  const output=body.querySelector('.terminal-output');if(output)output.scrollTop=outputScroll;
  const raw=body.querySelector('.approval-raw');if(raw&&rawOpen!==undefined)raw.open=rawOpen;
  $('#modal').scrollTop=modalScroll;
@@ -204,7 +211,7 @@ async function handleAction(button){
  if(name==='architecture'){
   openModal('One hub. Many connections.','<pre class="code-box">Phone / tablet / browser\n          ↕ HTTPS\n      Your private hub\n       ↙         ↘\nComputer agent   Provider APIs\n      ↓          ↓\nLocal projects   AI · GitHub · Render</pre><p>The computer agent polls outward over HTTPS. Only approved jobs are claimed. Provider keys remain on the hub, while device credentials remain on the computer. Your computer and phone can use different networks.</p><p>Currently available: project discovery, approved shell jobs, live output, AI text requests, GitHub inventory, and Render deploy requests. AI requests live in AI workspaces. Built-in desktop control and computer commands live in PC access.</p>','HOW RYNLO WORKS'); return;
  }
- if(name==='logout'){ await api('/api/logout',{}); closeModal(); showLogin(); $('#owner-token').value=''; }
+ if(name==='logout'){ await api('/api/logout',{}); closeModal(); if(window.rynloAccountMode)window.resetRynloAccount(); showLogin(); $('#owner-token').value=''; }
 }
 document.addEventListener('click',async event=>{
  const button=event.target.closest('[data-action]');
@@ -238,7 +245,7 @@ $('#login-form').addEventListener('submit',async event=>{
  try{await api('/api/login',{token:$('#owner-token').value.trim()});$('#owner-token').value='';$('#login-error').textContent='';await refresh();}
  catch(error){$('#login-error').textContent=error.message;}finally{button.disabled=false;}
 });
-$('#modal').addEventListener('close',()=>modalTask=null);
+$('#modal').addEventListener('close',()=>{modalTask=null;if(typeof codingChatReset==='function')codingChatReset();});
 $('#refresh').addEventListener('click',()=>refresh());
 addEventListener('hashchange',()=>{query='';filter='all';projectScope='all';if(connected)render();});
 document.addEventListener('DOMContentLoaded',()=>{refresh();setInterval(()=>{if(!document.hidden)refresh();},4000);});

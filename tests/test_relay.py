@@ -1,5 +1,5 @@
 """Integration and authorization tests. No external provider requests are made."""
-import json, os, sys, tempfile, threading, time, unittest
+import hashlib, json, os, shutil, subprocess, sys, tempfile, threading, time, unittest
 from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
@@ -64,6 +64,35 @@ class RelayTests(unittest.TestCase):
         self.paired()
         project=next(iter(self.hub.state['projects']))
         return self.hub.create_task(dict(kind='shell',project_id=project,command="Write-Output 'relay-test-ok'"))
+
+    @unittest.skipUnless(os.name=='nt' and shutil.which('git'), 'Windows Git runtime integration')
+    def test_runtime_discovers_git_project_while_control_pipe_remains_open(self):
+        project=Path(self.temp.name)/'project';project.mkdir()
+        subprocess.run(['git','init',str(project)],stdin=subprocess.DEVNULL,capture_output=True,check=True,timeout=10)
+        state=Path(self.temp.name)/'runtime';state.mkdir()
+        paired=self.hub.pair(dict(code=self.hub.pair_code()['code'],name='Runtime test',platform='Windows'))
+        paired['hub']=self.origin
+        identity=hashlib.sha256(self.origin.encode()).hexdigest()[:24]
+        (state/('agent-'+identity+'.json')).write_text(json.dumps(paired))
+        cfg=dict(state=str(state),origin=self.origin,local=False,root=str(project),coding=False,desktop=False,shell=False,pair='')
+        env=dict(os.environ,PYTHONPATH=str(ROOT))
+        with tempfile.TemporaryFile() as output:
+            process=subprocess.Popen([sys.executable,str(ROOT/'apps/runtime/relay_runtime.py')],stdin=subprocess.PIPE,stdout=output,stderr=output,env=env,creationflags=subprocess.CREATE_NO_WINDOW)
+            try:
+                process.stdin.write((json.dumps(cfg)+'\n').encode());process.stdin.flush()
+                deadline=time.monotonic()+15
+                while time.monotonic()<deadline:
+                    if any(p['path']==str(project) for p in self.hub.state['projects'].values()):break
+                    self.assertIsNone(process.poll(),'Runtime exited before reporting its project')
+                    time.sleep(.1)
+                self.assertTrue(any(p['path']==str(project) for p in self.hub.state['projects'].values()),'Project discovery stalled with an open control pipe')
+            finally:
+                if process.poll() is None:
+                    process.stdin.write(b'\n');process.stdin.flush()
+                    try:process.wait(timeout=15)
+                    except subprocess.TimeoutExpired:process.kill();process.wait()
+                process.stdin.close()
+            self.assertEqual(process.returncode,0)
 
     def wait_for(self,predicate,seconds=20):
         deadline=time.monotonic()+seconds

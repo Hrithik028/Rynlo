@@ -32,11 +32,12 @@ console.log('UI regressions passed: escaping, diff formatting, offline actions, 
 
 ctx.installRelay=async()=>{};
 vm.runInContext(fs.readFileSync('web/simple.js','utf8'),ctx,{filename:'simple.js'});
+vm.runInContext(fs.readFileSync('web/cursor.js','utf8'),ctx,{filename:'cursor.js'});
 vm.runInContext(`
 state.workspace_links=[{id:'l1',name:'<unsafe bot>',provider:'cursor',kind:'bot',url:'https://cursor.com/agents/test',project_id:'one'},{id:'l2',name:'Other project bot',provider:'claude',kind:'bot',url:'https://claude.ai/project/test',project_id:'two'}];
 selectedWorkspace='one';assert.ok(savedCards().includes('&lt;unsafe bot&gt;'));assert.ok(!savedCards().includes('Other project bot'));
 assert.ok(simpleHome().includes('Cursor'));assert.ok(simpleHome().includes('Codex'));assert.ok(simpleHome().includes('Claude'));assert.ok(!simpleHome().includes('Gemini'));
-assert.ok(cursorPage().includes('https://cursor.com/automations'));assert.ok(cursorPage().includes('Not connected for sync'));assert.ok(cursorPage().includes('rel="noopener noreferrer"'));
+assert.ok(cursorPage().includes('https://cursor.com/automations'));assert.ok(cursorPage().includes('Connect Cursor'));assert.ok(cursorPage().includes('rel="noopener noreferrer"'));
 selectedWorkspace='';assert.ok(savedCards().includes('Other project bot'));
 `,ctx);
 console.log('Simple workspace checks passed: provider routes, saved-link escaping and project filters.');

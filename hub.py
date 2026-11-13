@@ -135,7 +135,7 @@ class Hub:
 
     def heartbeat(self, device, data):
         with self.lock:
-            device.update(seen=time.time(),shell_enabled=bool(data.get('shell_enabled')),coding_tools={tool: data.get('coding_tools',{}).get(tool) is True for tool in ('codex','claude')},roots=data.get('roots',[])[:20])
+            device.update(seen=time.time(),shell_enabled=bool(data.get('shell_enabled')),coding_tools={tool: data.get('coding_tools',{}).get(tool) is True for tool in ('codex','claude','codex_all_chats','codex_resume')},roots=data.get('roots',[])[:20])
             if 'desktop' in data:
                 device['desktop_report'] = sanitize_report(data['desktop'])
             if 'native_desktop' in data:
@@ -221,7 +221,22 @@ class Hub:
                 prompt=str(data.get('prompt','')).strip();model=str(data.get('model','')).strip()
                 require(operation!='run' or (prompt and len(prompt)<=16000),'Enter an instruction, up to 16,000 characters.')
                 require(len(model)<=150,'Model ID is too long.')
+                scope=data.get('scope','project');cursor=data.get('cursor','');archived=data.get('archived',False)
+                require(scope in ('project','all'),'Invalid chat scope.')
+                require(scope!='all' or (provider=='codex' and operation!='run' and device.get('coding_tools',{}).get('codex_all_chats')),'Enable all-local Codex chat reading on this PC. It does not allow running outside selected projects.')
+                require(isinstance(cursor,str) and len(cursor)<=4000 and isinstance(archived,bool),'Invalid chat page.')
+                require((not cursor or (provider=='codex' and operation in ('list','read'))) and (not archived or (provider=='codex' and operation=='list')),'Chat filters apply only to Codex browsing.')
+                fork_local=data.get('fork_local_chat') is True or data.get('fork_local_chat')=='true'
+                require(not fork_local or (provider=='codex' and operation=='run' and scope=='project' and session and device.get('coding_tools',{}).get('codex_all_chats')),'Choose a local Codex chat and an allowed destination project.')
+                continuation=data.get('continuation','fork')
+                require(continuation in ('fork','resume'),'Invalid chat continuation mode.')
+                require(continuation!='resume' or (provider=='codex' and operation=='run' and session and device.get('coding_tools',{}).get('codex_resume')),'Update the coding agent on this PC to continue the same chat.')
+                session_cwd=data.get('session_cwd','')
+                require(isinstance(session_cwd,str) and len(session_cwd)<=4000 and '\x00' not in session_cwd,'Invalid original chat folder.')
+                require(not session_cwd or continuation=='resume','Original chat folder applies only to same-chat replies.')
                 payload=dict(provider=provider,operation=operation,session_id=session,prompt=prompt,model=model,cwd=project['path'],timeout=min(1800,max(30,int(data.get('timeout',600)))))
+                if session_cwd:payload['cwd']=session_cwd
+                payload.update(scope=scope,cursor=cursor,archived=archived,fork_local_chat=fork_local,continuation=continuation)
                 title=(provider.title()+' · '+(prompt if operation=='run' else operation+' sessions'))[:120]
             elif kind=='ai':
                 provider = data.get('provider')
@@ -283,6 +298,8 @@ class Hub:
                         task['status']='expired'
                         continue
                     enabled=device.get('coding_tools',{}).get(task['payload']['provider']) if task['kind']=='coding' else device.get('shell_enabled')
+                    if task['kind']=='coding' and (task['payload'].get('scope')=='all' or task['payload'].get('fork_local_chat')):enabled=enabled and device.get('coding_tools',{}).get('codex_all_chats')
+                    if task['kind']=='coding' and task['payload'].get('continuation')=='resume':enabled=enabled and device.get('coding_tools',{}).get('codex_resume')
                     if not enabled:
                         task.update(status='failed',exit_code=-1,finished=time.time(),output='The computer disabled this capability before execution.')
                         self.event('Task refused',task['title'])
@@ -546,9 +563,10 @@ class Handler(BaseHTTPRequestHandler):
             raise Problem('Not found.',404)
         require(not post,'Not found.',404)
         assets={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript'),
-                '/simple.js':('simple.js','text/javascript'),'/coding.js':('coding.js','text/javascript'),'/workspaces.js':('workspaces.js','text/javascript'),'/remote.js':('remote.js','text/javascript'),'/install.js':('install.js','text/javascript'),
+                '/simple.js':('simple.js','text/javascript'),'/device-login.js':('device-login.js','text/javascript'),'/accounts.js':('accounts.js','text/javascript'),'/coding.js':('coding.js','text/javascript'),'/coding-chat.js':('coding-chat.js','text/javascript'),'/updates.js':('updates.js','text/javascript'),'/release.json':('release.json','application/json'),'/workspaces.js':('workspaces.js','text/javascript'),'/remote.js':('remote.js','text/javascript'),'/install.js':('install.js','text/javascript'),
                 '/sw.js':('sw.js','text/javascript'),'/icon-192.png':('icon-192.png','image/png'),'/icon-512.png':('icon-512.png','image/png'),'/style.css':('style.css','text/css'),'/desktop.js':('desktop.js','text/javascript'),'/manifest.webmanifest':('manifest.webmanifest','application/manifest+json'),
-                '/icon.svg':('icon.svg','image/svg+xml'),'/vendor/qrcode.js':('vendor/qrcode.js','text/javascript'),'/vendor/QR-LICENSE.txt':('vendor/QR-LICENSE.txt','text/plain'),'/downloads/android-release.json':('downloads/android-release.json','application/json'),'/downloads/rynlo-android-0.7.1.apk':('downloads/rynlo-android-0.7.1.apk','application/vnd.android.package-archive'),'/downloads/relay-android-0.7.0.apk':('downloads/relay-android-0.7.0.apk','application/vnd.android.package-archive'),'/downloads/relay-android-0.6.2.apk':('downloads/relay-android-0.6.2.apk','application/vnd.android.package-archive')}
+                '/icon.svg':('icon.svg','image/svg+xml'),'/vendor/qrcode.js':('vendor/qrcode.js','text/javascript'),'/vendor/QR-LICENSE.txt':('vendor/QR-LICENSE.txt','text/plain'),'/downloads/android-release.json':('downloads/android-release.json','application/json'),'/downloads/rynlo-android-0.7.1.apk':('downloads/rynlo-android-0.7.1.apk','application/vnd.android.package-archive'),'/downloads/rynlo-android-0.7.2.apk':('downloads/rynlo-android-0.7.2.apk','application/vnd.android.package-archive'),
+                '/downloads/rynlo-android-0.7.3.apk':('downloads/rynlo-android-0.7.3.apk','application/vnd.android.package-archive'),'/downloads/relay-android-0.7.0.apk':('downloads/relay-android-0.7.0.apk','application/vnd.android.package-archive'),'/downloads/relay-android-0.6.2.apk':('downloads/relay-android-0.6.2.apk','application/vnd.android.package-archive')}
         require(path in assets,'Not found.',404)
         name,content_type=assets[path]
         self.send(200,(ROOT/'web'/name).read_bytes(),content_type=content_type)

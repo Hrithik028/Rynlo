@@ -1,53 +1,23 @@
+import { secure, json, failure, validateOrigin, readBody } from './http.js';
+export { validateOrigin } from './http.js';
+export { AccountDirectory } from './accounts.js';
+import { accountMode, verifyTicket, workspaceEnvironment } from './accounts.js';
 import { Hub, ownerSecret, sessionToken } from './hub.js';
 import { Problem, require, digest } from './utils.js';
 
-const ASSETS=new Set(['/','/index.html','/app.js','/coding.js','/workspaces.js','/remote.js','/install.js','/simple.js','/sw.js','/icon-192.png','/icon-512.png','/style.css','/desktop.js','/manifest.webmanifest','/icon.svg','/vendor/qrcode.js','/vendor/QR-LICENSE.txt','/downloads/relay-android-0.6.2.apk','/downloads/android-release.json','/downloads/relay-android-0.7.0.apk','/downloads/rynlo-android-0.7.1.apk']);
-const SECURITY={
-  'Cache-Control':'no-store',
-  'X-Content-Type-Options':'nosniff',
-  'Referrer-Policy':'no-referrer',
-  'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
-};
-function secure(response){const headers=new Headers(response.headers);for(const [key,value] of Object.entries(SECURITY))headers.set(key,value);return new Response(response.body,{status:response.status,statusText:response.statusText,headers});}
-function json(data,status=200,headers={}){return secure(new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8',...headers}}));}
-function failure(error){
-  const code=Number.isInteger(error?.code)&&error.code>=400&&error.code<=599?error.code:500;
-  const message=code===500?'Internal error. No action was retried.':String(error.message||'Invalid request.');
-  return json({error:message},code);
-}
-export function validateOrigin(request,env){
-  const url=new URL(request.url);
-  const local=['localhost','127.0.0.1','[::1]'].includes(url.hostname);
-  require(url.protocol==='https:'||(url.protocol==='http:'&&local),'HTTPS is required.',403);
-  let expected=url.origin;
-  if(env.RELAY_PUBLIC_URL){
-    let configured;try{configured=new URL(env.RELAY_PUBLIC_URL);}catch{throw new Problem('RELAY_PUBLIC_URL must be an HTTPS origin.',503);}
-    require(configured.protocol==='https:'&&!configured.username&&!configured.password&&!configured.search&&!configured.hash&&configured.pathname==='/','RELAY_PUBLIC_URL must be an HTTPS origin.',503);
-    expected=configured.origin;require(url.origin===expected,'Host not allowed.',403);
-  }
-  const host=request.headers.get('Host');if(host)require(host===url.host,'Host not allowed.',403);
-  const origin=request.headers.get('Origin');if(origin)require(origin===expected,'Origin not allowed.',403);
-  return url;
-}
-async function readBody(request,limit){
-  const length=request.headers.get('Content-Length');
-  if(length!==null)require(/^\d+$/.test(length)&&Number(length)<=limit,'Request too large.',413);
-  require((request.headers.get('Content-Type')||'').split(';')[0].trim()==='application/json','JSON required.',415);
-  let raw='';
-  if(request.body){const reader=request.body.getReader(),decoder=new TextDecoder();let size=0;
-    while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel();throw new Problem('Request too large.',413);}raw+=decoder.decode(value,{stream:true});}
-    raw+=decoder.decode();
-  }
-  let data;try{data=JSON.parse(raw||'{}');}catch{throw new Problem('Invalid JSON request.');}
-  require(data!==null&&typeof data==='object'&&!Array.isArray(data),'JSON object required.');return data;
-}
-
+const ASSETS=new Set(['/','/index.html','/app.js','/coding.js','/coding-chat.js','/updates.js','/release.json','/workspaces.js','/remote.js','/install.js','/simple.js','/cursor.js','/device-login.js','/accounts.js','/sw.js','/icon-192.png','/icon-512.png','/style.css','/desktop.js','/manifest.webmanifest','/icon.svg','/vendor/qrcode.js','/vendor/QR-LICENSE.txt','/downloads/relay-android-0.6.2.apk','/downloads/android-release.json','/downloads/relay-android-0.7.0.apk','/downloads/rynlo-android-0.7.1.apk','/downloads/rynlo-android-0.7.2.apk','/downloads/rynlo-android-0.7.3.apk']);
 export class RelayHub {
   constructor(ctx,env){this.ctx=ctx;this.env=env;this.hub=null;}
   async fetch(request){
     try{
       ownerSecret(this.env);const url=validateOrigin(request,this.env);
-      if(!this.hub)this.hub=new Hub(this.ctx.storage,this.env,this.ctx);
+      if(!this.hub)this.hub=new Hub(this.ctx.storage,accountMode(this.env)?workspaceEnvironment(this.env):this.env,this.ctx);
+      if(accountMode(this.env)){
+        const ticket=verifyTicket(request.headers.get('X-Rynlo-Ticket'),this.env);
+        this.hub.sessions[digest(ticket.session)]=ticket.expires;
+        const headers=new Headers(request.headers);headers.set('Cookie','relay_session='+ticket.session);
+        request=new Request(request,{headers});
+      }
       const post=request.method==='POST';require(post||request.method==='GET','Method not allowed.',405);
       let data={};
       if(post){
@@ -65,6 +35,13 @@ export class RelayHub {
     const hub=this.hub,path=url.pathname;hub.remote.prune();
     if(path==='/health'&&!post)return json({ok:true});
     const header=request.headers.get('X-Relay-Request');
+    if(path==='/api/connect/info'&&!post)return json({device_approval:true});
+    if(['/api/connect/start','/api/connect/poll','/api/connect/cancel'].includes(path)&&post){
+      require(header==='1','Request header required.',403);
+      const result=path.endsWith('/start')?hub.connections.start(data,request.headers.get('CF-Connecting-IP')||'local'):path.endsWith('/cancel')?hub.connections.cancel(data):hub.connections.poll(data);
+      if(result.session){const {session,...safe}=result;return json(safe,200,{'Set-Cookie':`relay_session=${session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200${url.protocol==='https:'?'; Secure':''}`});}
+      return json(result);
+    }
     if(path==='/api/login'&&post){
       require(header==='1','Request header required.',403);
       const session=hub.login(data.token||'',request.headers.get('CF-Connecting-IP')||'local');
@@ -94,12 +71,19 @@ export class RelayHub {
       require(hub.owner(request.headers.get('Cookie')),'Sign in with your owner token.',401);
       if(post)require(header==='1','Request header required.',403);
       const owner=digest(sessionToken(request.headers.get('Cookie')));
+      if(path==='/api/connect/pending'&&!post)return json({requests:hub.connections.pending()});
+      if(path==='/api/connect/decide'&&post)return json(hub.connections.decide(owner,data));
       if(path==='/api/phone/invite'&&post)return json(hub.workspace.invite(owner));
       if(path==='/api/phone/pending'&&!post)return json({requests:hub.workspace.pending(owner)});
       if(path==='/api/phone/decide'&&post)return json(hub.workspace.decide(owner,data));
       if(path==='/api/workspace-links'&&post)return json(hub.workspace.saveLink(data),201);
       if(path==='/api/workspace-links/remove'&&post)return json(hub.workspace.deleteLink(data.id));
       if(path==='/api/cursor/agents'&&post)return {deferred:()=>hub.workspace.cursor(data.cursor||'')};
+      if(path==='/api/cursor/connect'&&post)return {deferred:()=>hub.cursor.connect(data.key)};
+      if(path==='/api/cursor/disconnect'&&post)return json(hub.cursor.disconnect());
+      if(path==='/api/cursor/conversation'&&post)return {deferred:()=>hub.cursor.conversation(data.id)};
+      if(path==='/api/cursor/followup'&&post)return {deferred:()=>hub.cursor.followup(data.id,data)};
+      if(path==='/api/cursor/automation'&&post)return {deferred:()=>hub.cursor.automation(data.id)};
       if(path==='/api/state'&&!post)return json(hub.snapshot());
       if(path==='/api/logout'&&post){delete hub.sessions[owner];hub.remote.end_owner(owner);hub.save();return json({ok:true},200,{'Set-Cookie':'relay_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'+(url.protocol==='https:'?'; Secure':'')});}
       if(path==='/api/pair-code'&&post)return json(hub.pair_code());
@@ -127,6 +111,10 @@ export default {
     try{
       ownerSecret(env);const url=validateOrigin(request,env);
       if(url.pathname==='/health'||url.pathname.startsWith('/api/')){
+        if(accountMode(env)){
+          require(env.RYNLO_ACCOUNTS==='preview'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname),'Account preview is available locally only.',503);
+          const id=env.RYNLO_ACCOUNTS_STORE.idFromName('accounts');return await env.RYNLO_ACCOUNTS_STORE.get(id).fetch(request);
+        }
         const id=env.RELAY_HUB.idFromName('owner');return await env.RELAY_HUB.get(id).fetch(request);
       }
       require(request.method==='GET'||request.method==='HEAD','Method not allowed.',405);

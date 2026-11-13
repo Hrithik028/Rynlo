@@ -1,3 +1,23 @@
+# QR-first sign-in follow-up — 2026-11-06
+
+Live version: `a98de2d6-5913-46ff-980d-8a8c72e0167b`.
+
+- Phone login now leads with laptop QR/approval instructions. Manual owner-token sign-in is collapsed under Computer owner sign-in · advanced. The existing APK loads this hosted update on Reload; native setup and authentication permissions are unchanged.
+- UI regression checks passed. Isolated 390px preview verified the default instructions, manual-sign-in expansion and QR invitation handoff to Connect this phone. No real phone approval was performed. Live HTML, CSS and JavaScript match the reviewed local assets.
+
+# Rynlo appearance update — 2026-11-06
+
+Live version: `1e2fd9d6-c8b3-4a0c-b28f-0de5d9aa337d`.
+
+- Version 0.7.2 aligns web, Windows and Android light/dark palettes, input borders, disabled controls, hover states and focus colours. Native frames follow the trusted hub theme without adding a JavaScript bridge.
+- Follow-up Windows layout repair: full redraw on resize for custom cards/diagram/buttons; inherited layout-panel backgrounds; content-sized responsive cards; full-width sidebar actions; native window/scrollbar theming. Final build passed and normal/maximized Windows views were inspected. Narrow stacked-card layout is implemented but was not visually confirmed. This follow-up is a local Windows package update, not a new hosted or GitHub release.
+- Windows publish and packaged runtime self-test passed. Dark Windows screens and desktop/phone web layouts were visually checked. Physical Android installation and native phone theme switching remain unverified.
+- Android build and lint passed; versionCode 6 retains the existing signing certificate. Hosted APK SHA-256: `93ddfea629ee69cc6f2d8aeddb1d2492c37b78aa4aceb64fd5319b4f551f3d1d` (27,095 bytes). Live CSS and APK match local artifacts; installation links now target 0.7.2.
+- UI regression checks and 38 Workers tests passed; the four phone/download tests passed again after the version update. Windows startup now prevents Git from inheriting the control pipe; its regression is included in 18 passing relay integration tests.
+- Windows 0.7.2 is installed locally. End-to-end laptop reconnection was not confirmed during this visual review. Existing credentials, sessions and package identifiers are preserved.
+
+## Previous verification
+
 # Rynlo identity release — 2026-11-05
 
 Live version: `cdf480ca-e328-4ae2-b9ef-171ad2e20a25`.

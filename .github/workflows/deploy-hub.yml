@@ -1,0 +1,78 @@
+name: Test and update Rynlo hub
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rynlo-hub-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: cloudflare/package-lock.json
+      - run: npm ci
+        working-directory: cloudflare
+      - run: npm test
+        working-directory: cloudflare
+      - name: Verify browser behavior
+        run: |
+          node tests/test_updates_ui.cjs
+          node --test tests/test_release_build.mjs
+          node tests/test_coding_chat_ui.cjs
+          node tests/test_coding_ui.cjs
+          node tests/test_presentation.cjs
+          node tests/test_cursor_ui.cjs
+      - name: Verify Python syntax
+        run: python -m compileall -q agent.py coding.py coding_projects.py hub.py
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: cloudflare/package-lock.json
+      - name: Check deployment credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Add CLOUDFLARE_API_TOKEN in repository Actions secrets."; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Add CLOUDFLARE_ACCOUNT_ID in repository Actions secrets."; exit 1; }
+      - run: npm ci
+        working-directory: cloudflare
+      - name: Preserve the published phone installer
+        run: node cloudflare/scripts/prepare-hosted-download.mjs
+      - name: Stamp this web release
+        run: node cloudflare/scripts/stamp-release.mjs
+      - name: Verify the prepared download links and assets
+        run: npm test
+        working-directory: cloudflare
+      - name: Deploy the tested hub
+        working-directory: cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: npm run deploy
+      - name: Verify the live release
+        run: node cloudflare/scripts/verify-deployment.mjs

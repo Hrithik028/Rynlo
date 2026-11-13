@@ -9,7 +9,37 @@ function fixture(){
  const pending=[];const ctx={storage,waitUntil:p=>pending.push(p)};return {db,storage,ctx,pending,env:{RELAY_OWNER_TOKEN:secret}};
 }
 function setup(){const f=fixture();f.hub=new Hub(f.storage,f.env,f.ctx);return f;}
+
+test('all-local Codex browsing requires PC opt-in, cannot run and rechecks capability at claim',()=>{
+ const f=setup(),{device,project}=paired(f.hub),body={kind:'coding',provider:'codex',project_id:project.id,operation:'list',scope:'all'};
+ try{
+  assert.throws(()=>f.hub.create_task(body));device.coding_tools.codex_all_chats=true;
+  const task=f.hub.create_task({...body,cursor:'next',archived:true});assert.equal(task.payload.cursor,'next');assert.equal(task.payload.archived,true);
+  for(const extra of [{operation:'run',prompt:'test'},{provider:'claude'},{cursor:{}},{archived:'false'}])assert.throws(()=>f.hub.create_task({...body,...extra}));
+  device.coding_tools.codex_all_chats=false;assert.equal(f.hub.claim(device).task,null);assert.equal(task.status,'failed');
+ }finally{f.db.close();}
+});
 function paired(hub){const pair=hub.pair(hub.pair_code());const device=hub.agent('Bearer '+pair.token);hub.heartbeat(device,{roots:['D:\\Project'],projects:[{name:'Demo',path:'D:\\Project\\Demo'}],coding_tools:{codex:true,claude:true},shell_enabled:true});return {pair,device,project:Object.values(hub.state.projects)[0]};}
+test('same-chat replies require an updated agent, review and capability at claim',()=>{
+ const f=setup(),{device,project}=paired(f.hub),body={kind:'coding',provider:'codex',project_id:project.id,operation:'run',session_id:'saved-chat',prompt:'Reply',continuation:'resume'};
+ try{
+  assert.throws(()=>f.hub.create_task(body));device.coding_tools.codex_resume=true;
+  for(const extra of [{provider:'claude'},{operation:'read'},{session_id:''},{continuation:'bad'},{session_cwd:{}},{session_cwd:'bad\0path'}])assert.throws(()=>f.hub.create_task({...body,...extra}));
+  const task=f.hub.create_task({...body,session_cwd:'D:/Original/Chat'});assert.equal(task.payload.cwd,'D:/Original/Chat');assert.equal(task.payload.continuation,'resume');assert.equal(task.status,'pending');assert.equal(f.hub.claim(device).task,null);
+  f.hub.decide(task.id,'approve');device.coding_tools.codex_resume=false;
+  assert.equal(f.hub.claim(device).task,null);assert.equal(task.status,'failed');
+ }finally{f.db.close();}
+});
+test('local chat continuation requires capability, an allowed destination, and review',()=>{
+ const f=setup(),{device,project}=paired(f.hub),body={kind:'coding',provider:'codex',project_id:project.id,operation:'run',session_id:'saved-chat',prompt:'Continue',fork_local_chat:'true'};
+ try{
+  assert.throws(()=>f.hub.create_task(body));device.coding_tools.codex_all_chats=true;
+  for(const extra of [{provider:'claude'},{operation:'read'},{session_id:''},{scope:'all'},{project_id:'unknown'}])assert.throws(()=>f.hub.create_task({...body,...extra}));
+  const task=f.hub.create_task(body);assert.equal(task.payload.fork_local_chat,true);assert.equal(task.status,'pending');assert.equal(f.hub.claim(device).task,null);
+  f.hub.decide(task.id,'approve');device.coding_tools.codex_all_chats=false;
+  assert.equal(f.hub.claim(device).task,null);assert.equal(task.status,'failed');
+ }finally{f.db.close();}
+});
 function req(path,body,cookie='',extra={}){const headers={...extra};if(cookie)headers.Cookie=cookie;if(body!==undefined){headers['Content-Type']='application/json';headers['X-Relay-Request']='1';}return new Request('https://relay.test'+path,{method:body===undefined?'GET':'POST',headers,body:body===undefined?undefined:JSON.stringify(body)});}
 test('strong owner secret required',()=>{const f=fixture();assert.throws(()=>new Hub(f.storage,{RELAY_OWNER_TOKEN:'x'.repeat(64)},f.ctx),/strong/);f.db.close();});
 test('owner sessions persist across eviction and rotate with secret',()=>{const f=setup();const cookie='relay_session='+f.hub.login(secret,'1');assert.equal(f.hub.owner(cookie),true);const next=new Hub(f.storage,f.env,f.ctx);assert.equal(next.owner(cookie),true);const rotated=new Hub(f.storage,{...f.env,RELAY_OWNER_TOKEN:secret+'rotation'},f.ctx);assert.equal(rotated.owner(cookie),false);f.db.close();});

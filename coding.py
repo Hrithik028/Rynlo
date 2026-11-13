@@ -2,6 +2,7 @@
 from __future__ import annotations
 import importlib.util, json, os, queue, re, shutil, subprocess, sys, threading, time
 from pathlib import Path
+from coding_projects import project_metadata, chat_project
 
 TOOLS=('codex','claude')
 SESSION=re.compile(r'^[a-zA-Z0-9][a-zA-Z0-9_-]{0,119}$')
@@ -84,12 +85,22 @@ class RPC:
     def __exit__(self,*args):self.close()
 
 class CodingWorker:
-    def __init__(self,agent,enabled=False):self.agent=agent;self.enabled=enabled
-    def report(self):return capabilities(self.enabled)
+    def __init__(self,agent,enabled=False,all_codex_chats=False):self.agent=agent;self.enabled=enabled;self.all_codex_chats=all_codex_chats
+    def report(self):
+        tools=capabilities(self.enabled)
+        return dict(tools,codex_all_chats=bool(tools['codex'] and self.all_codex_chats),codex_resume=bool(tools['codex']))
     def run(self,task):
         p=task['payload'];tool=p['provider'];args=executable(tool)
         if not self.enabled or tool not in TOOLS or not args:raise ValueError('Enable coding tools on this PC and install the selected CLI first.')
-        cwd=allowed_cwd(p['cwd'],self.agent.roots)
+        scope=p.get('scope','project')
+        if scope not in ('project','all') or (scope=='all' and (tool!='codex' or p['operation'] not in ('list','read') or not self.all_codex_chats)):
+            raise ValueError('All-local Codex chat access is read-only and must be enabled on the PC.')
+        if p.get('fork_local_chat') and (tool!='codex' or p['operation']!='run' or not p.get('session_id') or not self.all_codex_chats):
+            raise ValueError('Continuing a local chat in another project requires local chat access and a source session.')
+        try:cwd=allowed_cwd(p['cwd'],self.agent.roots)
+        except (ValueError,OSError) as error:
+            if p.get('continuation')=='resume':raise ValueError('Enable this chat\'s original project folder in the PC connection to continue it. Rynlo will not move the chat to a different folder.') from error
+            raise
         if p.get('session_id') and not SESSION.fullmatch(p['session_id']):raise ValueError('Invalid session ID.')
         self.agent.credentials['active']={'id':task['id'],'lease':task['lease']};self.agent.save()
         output,result,code=self.codex(task,args,cwd) if tool=='codex' else self.claude(task,args,cwd)
@@ -100,32 +111,63 @@ class CodingWorker:
         return response.get('coding_answer')
     def codex(self,task,args,cwd):
         p=task['payload'];operation=p['operation'];session=p.get('session_id','')
+        all_chats=p.get('scope')=='all'
+        if all_chats and (not self.all_codex_chats or operation not in ('list','read')):raise ValueError('All-local chat access is read-only and must be enabled on the PC.')
+        fork_local=p.get('fork_local_chat') is True
+        continuation=p.get('continuation','fork')
+        if continuation not in ('resume','fork'):raise ValueError('Invalid chat continuation mode.')
+        if continuation=='resume' and (operation!='run' or not session):raise ValueError('Choose a saved chat to continue.')
+        if fork_local and (not self.all_codex_chats or operation!='run' or not session):raise ValueError('Local chat continuation is not enabled.')
         with RPC(args+['app-server','--listen','stdio://'],cwd) as rpc:
             rpc.process.relay_job=self.agent.attach_job(rpc.process)
             try:
                 rpc.call('initialize',{'clientInfo':{'name':'relay','title':'Relay','version':'0.5.0'},'capabilities':{'experimentalApi':False}})
                 rpc.send({'method':'initialized','params':{}})
                 if operation=='list':
-                    result=rpc.call('thread/list',{'cwd':str(cwd),'limit':100,'sortKey':'updated_at','sourceKinds':['cli','vscode','exec','appServer'],'useStateDbOnly':True})
-                    rows=[dict(id=t['id'],title=str(t.get('name') or t.get('preview') or t['id'])[:200],updated=t.get('updatedAt'),status=t.get('status',{}).get('type','unknown')) for t in result.get('data',[]) if Path(t.get('cwd','')).resolve()==cwd]
-                    return f'{len(rows)} Codex sessions found for this project. Latest 100 shown.',{'sessions':rows},0
+                    params={'limit':25,'sortKey':'updated_at','modelProviders':[], 'sourceKinds':['cli','vscode','exec','appServer','subAgent','subAgentReview','subAgentCompact','subAgentThreadSpawn','subAgentOther','unknown'],'useStateDbOnly':True,'archived':p.get('archived') is True}
+                    if not all_chats:params['cwd']=str(cwd)
+                    if p.get('cursor'):params['cursor']=p['cursor']
+                    metadata=project_metadata()
+                    while True:
+                        result=rpc.call('thread/list',params)
+                        rows=[dict(id=t['id'],title=str(t.get('name') or t.get('preview') or t['id'])[:200],cwd=str(t.get('cwd') or '')[:1000],project=chat_project(t,metadata),updated=t.get('updatedAt'),status=t.get('status',{}).get('type','unknown')) for t in result.get('data',[]) if all_chats or Path(t.get('cwd','')).resolve()==cwd]
+                        page={'sessions':rows,'next_cursor':result.get('nextCursor') or ''}
+                        if len(json.dumps(page))<=55000 or params['limit']==1:break
+                        # Retry the same cursor with a smaller page, preserving every chat.
+                        params['limit']=max(1,params['limit']//2)
+                    return f'{len(rows)} Codex chats in this page.',page,0
                 if session:
                     thread=rpc.call('thread/read',{'threadId':session})['thread']
-                    if Path(thread.get('cwd','')).resolve()!=cwd:raise ValueError('Session belongs to a different project.')
+                    if (continuation=='resume' or (not all_chats and not fork_local)) and Path(thread.get('cwd','')).resolve()!=cwd:raise ValueError('The chat belongs to a different folder. Refresh its history and continue in its original project.')
                     if operation=='read':
-                        history=rpc.call('thread/turns/list',{'threadId':session,'limit':20,'sortDirection':'desc','itemsView':'full'})
-                        parts=['Latest 20 turns (oldest first within this page).']
-                        for turn in reversed(history.get('data',[])):
-                            for item in turn.get('items',[]):
-                                if item.get('type')=='agentMessage':parts.append('Codex: '+item.get('text',''))
-                                elif item.get('type')=='userMessage':parts.append('You: '+'\n'.join(c.get('text','') for c in item.get('content',[]) if c.get('type')=='text'))
-                        return '\n\n'.join(parts)[-90000:],{'session_id':session},0
+                        params={'threadId':session,'limit':20,'sortDirection':'desc'}
+                        if p.get('cursor'):params['cursor']=p['cursor']
+                        history=rpc.call('thread/items/list',params)
+                        parts=[];messages=[]
+                        for entry in reversed(history.get('data',[])):
+                            item=entry.get('item',{})
+                            if item.get('type')=='agentMessage':
+                                text=item.get('text','');parts.append('Codex: '+text);role='assistant'
+                            elif item.get('type')=='userMessage':
+                                text='\n'.join(c.get('text','') for c in item.get('content',[]) if c.get('type')=='text');parts.append('You: '+text);role='user'
+                            else:continue
+                            messages.append({'id':str(item.get('id') or entry.get('turnId','')+':'+str(len(messages)))[:200],'role':role,'text':text,'truncated':False})
+                        # Keep structured bubbles within the hub's result budget, including escaped Unicode.
+                        while len(json.dumps(messages))>36000:
+                            longest=max(messages,key=lambda message:len(message['text']))
+                            longest['text']=longest['text'][:len(longest['text'])//2];longest['truncated']=True
+                        output='\n\n'.join(parts);truncated=len(output)>88000
+                        note='Chat text from this page, oldest first. Tool events and attachments are omitted.'
+                        if truncated:note+=' Long text has been shortened; open Codex for the complete message.'
+                        return note+'\n\n'+(output[-88000:] or 'No chat text in this page. Load older history.'),{'session_id':session,'cwd':str(thread.get('cwd') or '')[:2000],'messages':messages,'next_cursor':history.get('nextCursor') or '','truncated':truncated},0
                     if thread.get('status',{}).get('type')=='active':raise ValueError('Session is active in another client. Wait for it to finish.')
-                    # Fork the saved session, avoiding concurrent writers to a chat open elsewhere.
-                    # Existing history remains the context; the original chat is never modified.
+                    # New clients request resume explicitly. Keep old queued requests' fork semantics.
                     params={'threadId':session,'cwd':str(cwd),'sandbox':'workspace-write','approvalPolicy':'on-request'}
                     if p.get('model'):params['model']=p['model']
-                    response=rpc.call('thread/fork',params)
+                    if continuation=='resume':params['excludeTurns']=True
+                    response=rpc.call('thread/resume' if continuation=='resume' else 'thread/fork',params)
+                    if continuation=='resume' and response['thread']['id']!=session:raise ValueError('Codex returned a different chat; no message was sent.')
+                    if response['thread'].get('status',{}).get('type')=='active':raise ValueError('This chat is already responding. Wait for it to finish.')
                 else:
                     params={'cwd':str(cwd),'sandbox':'workspace-write','approvalPolicy':'on-request'}
                     if p.get('model'):params['model']=p['model']

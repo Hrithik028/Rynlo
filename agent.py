@@ -17,7 +17,7 @@ class APIError(Exception):
         super().__init__(f'Hub returned HTTP {code}')
 
 class Agent:
-    def __init__(self, hub, state_path, roots, shell=False, desktop_executable=None, allow_desktop=False, allow_coding=False):
+    def __init__(self, hub, state_path, roots, shell=False, desktop_executable=None, allow_desktop=False, allow_coding=False, allow_all_codex_chats=False):
         parsed=urlparse(hub)
         if parsed.scheme!='https' and not (parsed.scheme=='http' and parsed.hostname in ('127.0.0.1','localhost')):
             raise ValueError('Remote hubs require HTTPS. Localhost HTTP is allowed for development.')
@@ -28,9 +28,11 @@ class Agent:
         self.roots=[Path(p).resolve(strict=True) for p in roots]
         if not self.roots or any(not p.is_dir() for p in self.roots): raise ValueError('Choose at least one project directory.')
         self.shell=shell
-        self.coding=CodingWorker(self,allow_coding)
+        self.coding=CodingWorker(self,allow_coding,allow_all_codex_chats)
         self.desktop=DesktopProbe(desktop_executable)
         self.stopped=threading.Event()
+        self.connection_status=None
+        self.on_connection=None
         self.native_desktop=NativeDesktopWorker(self,enabled=allow_desktop)
         self.credentials={}
         if self.state_path.exists():
@@ -75,8 +77,13 @@ class Agent:
                         branch,changed='',None
                         if '.git' in names and shutil.which('git'):
                             def git(*args):
-                                result=subprocess.run(['git','-C',str(folder),*args],capture_output=True,text=True,timeout=8,
-                                                      creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
+                                # The Windows app keeps stdin open as its stop channel.
+                                # Git must not inherit that channel and wait for its EOF.
+                                try:
+                                    result=subprocess.run(['git','-C',str(folder),*args],stdin=subprocess.DEVNULL,capture_output=True,text=True,timeout=8,
+                                                          creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
+                                except (OSError,subprocess.TimeoutExpired):
+                                    return None  # Keep the project even if Git metadata is unavailable.
                                 return result.stdout.strip() if result.returncode==0 else None
                             branch=git('branch','--show-current') or ''
                             status=git('status','--porcelain')
@@ -89,20 +96,31 @@ class Agent:
         return projects
 
     def heartbeat(self):
-        projects,scanned=[],0
+        inventory={'projects':[]}
+        def scan():
+            while not self.stopped.is_set():
+                try: inventory['projects']=self.discover()
+                except (OSError,ValueError): pass
+                self.stopped.wait(60)
+        threading.Thread(target=scan,daemon=True).start()
         while not self.stopped.is_set():
             try:
-                if time.monotonic()-scanned>60:
-                    projects=self.discover()
-                    scanned=time.monotonic()
-                self.post('/api/agent/heartbeat',dict(roots=[str(p) for p in self.roots],shell_enabled=self.shell,projects=projects,desktop=self.desktop.read(),native_desktop=self.native_desktop.report(),coding_tools=self.coding.report()))
+                self.post('/api/agent/heartbeat',dict(roots=[str(p) for p in self.roots],shell_enabled=self.shell,projects=inventory['projects'],desktop=self.desktop.read(),native_desktop=self.native_desktop.report(),coding_tools=self.coding.report()))
+                self.connection(True)
             except APIError as exc:
+                self.connection(False,'The hub rejected the PC connection (HTTP '+str(exc.code)+').')
                 if exc.code==401:
                     print('Device revoked or credentials no longer valid. Pair again.',flush=True)
                     self.stopped.set()
             except (OSError,ValueError):
-                pass
+                self.connection(False,'The PC cannot reach the hub. Retrying…')
             self.stopped.wait(8)
+
+    def connection(self,connected,message=''):
+        status=(connected,message)
+        if self.connection_status!=status:
+            self.connection_status=status
+            if self.on_connection:self.on_connection(connected,message)
 
     @staticmethod
     def attach_job(process):
@@ -243,7 +261,7 @@ class Agent:
 
     def run_loop(self):
         if not self.credentials.get('token'): raise ValueError('Pair this computer first using --pair CODE.')
-        print('Relay agent connected. Only selected project roots are discovered.',flush=True)
+        print('Relay agent starting. Waiting for a hub heartbeat.',flush=True)
         threading.Thread(target=self.heartbeat,daemon=True).start()
         if self.native_desktop.report()['enabled']:
             threading.Thread(target=self.native_desktop.run,daemon=True).start()
@@ -281,9 +299,10 @@ def main():
     parser.add_argument('--rustdesk-exe',help='Optional path to your RustDesk executable; reports its ID, never its password.')
     parser.add_argument('--name',default=platform.node())
     parser.add_argument('--allow-coding',action='store_true',help='Allow project-scoped Codex/Claude session access and owner-approved coding requests.')
+    parser.add_argument('--allow-all-codex-chats',action='store_true',help='Also allow reading saved Codex chats across this local user profile. Does not expand execution roots.')
     parser.add_argument('--allow-shell',action='store_true',help='Allow owner-approved PowerShell/shell jobs using this OS account.')
     args=parser.parse_args()
-    agent=Agent(args.hub,args.state,args.root,args.allow_shell,args.rustdesk_exe,args.allow_desktop,args.allow_coding)
+    agent=Agent(args.hub,args.state,args.root,args.allow_shell,args.rustdesk_exe,args.allow_desktop,args.allow_coding,args.allow_all_codex_chats)
     if args.pair: agent.pair(args.pair,args.name)
     try: agent.run()
     except KeyboardInterrupt: agent.stopped.set()

@@ -63,6 +63,7 @@ function applyAppearance(){
  let preferred='';try{preferred=localStorage.getItem('relay-appearance')||'';}catch{}
  preferred=appearanceOverride||preferred;
  const dark=preferred?preferred==='dark':matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=dark?'dark':'light';
+ const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=dark?'#10141d':'#f5f6fa';
  const b=document.getElementById('appearance');if(b){b.innerHTML=uiIcon(dark?'sun':'moon');b.setAttribute('aria-label',dark?'Use light appearance':'Use dark appearance');b.title=dark?'Light appearance':'Dark appearance';}
 }
 document.addEventListener('DOMContentLoaded',()=>{
