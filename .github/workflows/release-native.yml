@@ -65,7 +65,8 @@ jobs:
 
   android:
     needs: version
-    runs-on: ubuntu-latest
+    # Ubuntu 24.04 includes the Android API 35 SDK and build tools.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -92,7 +93,8 @@ jobs:
           RYNLO_VERSION: ${{ needs.version.outputs.name }}
           RYNLO_VERSION_CODE: ${{ needs.version.outputs.code }}
         run: |
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
           gradle -p apps/android --no-daemon :app:assembleDebug :app:lintDebug "-PrynloVersion=$RYNLO_VERSION" "-PrynloVersionCode=$RYNLO_VERSION_CODE"
           python apps/scripts/prepare_android_update.py --version "$RYNLO_VERSION" --code "$RYNLO_VERSION_CODE" --sdk "$ANDROID_HOME" --output work/native-release/android
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
