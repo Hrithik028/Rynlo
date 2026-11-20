@@ -1,6 +1,6 @@
 # Rynlo web updates
 
-Rynlo has two different version types. The web build is the interface and cloud hub. The installed native version is the Windows/Android shell and the Windows coding/desktop agent. This change automates the web build only.
+Rynlo has two different version types. The web build is the interface and cloud hub. The installed native version is the Windows/Android shell and the Windows coding/desktop agent. This guide covers the web build. See [Automatic app updates](NATIVE-APPS.md#automatic-app-updates) for the installed Windows and Android apps.
 
 ## What happens on a push
 

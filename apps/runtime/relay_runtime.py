@@ -41,7 +41,14 @@ def main():
             sys.stdin.readline()  # Stop request or parent pipe EOF, including a parent crash.
             agent.stopped.set()
         threading.Thread(target=control,daemon=True).start()
-        print('RELAY_READY '+json.dumps({'origin':origin,'cookie':cookie}),flush=True)
+        ready=False
+        def connection(connected,message):
+            nonlocal ready
+            if connected and not ready:
+                ready=True
+                print('RELAY_READY '+json.dumps({'origin':origin,'cookie':cookie}),flush=True)
+            print('RELAY_CONNECTION '+json.dumps({'connected':connected,'message':message}),flush=True)
+        agent.on_connection=connection
         agent.run()
     finally:
         agent.stopped.set()

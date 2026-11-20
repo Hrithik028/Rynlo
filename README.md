@@ -8,7 +8,7 @@ Your phone and laptop do **not** need to share a network. The computer agent con
 
 ## Windows and Android apps
 
-The current personal-test build is **0.7.1**. The current Android APK is available from the hosted hub’s Connect phone panel. Windows and Android packages are also built locally; older GitHub Releases may still use the Relay name. Extract the whole Windows ZIP before opening `Rynlo.exe`; install the APK on Android 8 or newer.
+Get the [latest Rynlo release](https://github.com/Hrithik028/rynlo-updates/releases/latest). Run Rynlo Setup on Windows, or install the APK on Android 8 or newer. Once installed, Rynlo downloads future app updates and prompts you to apply them.
 
 See [NATIVE-APPS.md](NATIVE-APPS.md) for setup, build instructions, and limitations. Windows works locally now. Phone-to-PC access across networks requires the same HTTPS hub in both apps; Cloudflare Workers hosting is available in [cloudflare/README.md](cloudflare/README.md). The optional temporary Tunnel setup remains in [ANYWHERE-SETUP.md](ANYWHERE-SETUP.md). The Windows build is unsigned, and the Android APK uses a local development signing key. Physical Android and cross-network verification remain pending.
 

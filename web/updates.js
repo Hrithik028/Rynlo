@@ -50,6 +50,7 @@
   }
   return '';
  }
+ window.rynloNativeUpdateBlocker=reloadBlocker;
  async function apply(){
   const reason=reloadBlocker();if(reason){report(reason);return;}
   if(!await check(true)||!lastOk||latest===baseline)return;
